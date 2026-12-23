@@ -39,52 +39,94 @@
     };
   </script>
   <style>
-    body { background: #FAF9F7; color: #1A1C1B; font-family: "IBM Plex Sans", system-ui, sans-serif; }
-    .font-display { font-family: "Barlow Condensed", system-ui, sans-serif; letter-spacing: -0.01em; }
-    .font-mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-    .card { background: #FFFFFF; border: 1px solid #C1C8C4; border-radius: 12px; }
-    .card-soft { background: #F4F4F2; border: 1px solid #C1C8C4; border-radius: 10px; }
-    .nav-btn { padding: 7px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 500; color: #414846; transition: all .15s; white-space: nowrap; flex-shrink: 0; }
-    .nav-btn:hover { background: #EEEEEC; color: #03251E; }
-    .nav-btn.active { background: #03251E; color: #FFFFFF; font-weight: 600; }
-    .tab-pill { padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; color: #414846; cursor: pointer; border: 1px solid transparent; }
-    .tab-pill.active { background: #03251E; color: #FFFFFF; font-weight: 600; }
-    .tab-pill:not(.active):hover { background: #EEEEEC; }
-    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 6px; font-size: 11px; font-weight: 600; font-family: "IBM Plex Mono", monospace; }
-    .badge-ok { background: #D1F2E1; color: #0B462B; }
-    .badge-warn { background: #FEF0D1; color: #663C00; }
-    .badge-bad { background: #FFDAD6; color: #93000A; }
-    .row-selected { background: #D8E6E0 !important; }
-    .sample-card { border: 1px solid #C1C8C4; border-radius: 10px; padding: 12px; cursor: pointer; text-align: left; background: #FFFFFF; transition: all .15s; }
-    .sample-card:hover { border-color: #03251E; }
-    .sample-card.active { background: #D8E6E0; border-color: #03251E; }
-    input[type=text], input[type=number], textarea, select {
-      border: 1px solid #C1C8C4; border-radius: 8px; background: #FFFFFF; color: #1A1C1B;
-      padding: 9px 12px; font-size: 14px; width: 100%;
+    body {
+      background: #F6F6F3;
+      color: #161A18;
+      font-family: "IBM Plex Sans", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
-    input:focus, textarea:focus, select:focus { outline: none; border-color: #03251E; box-shadow: 0 0 0 2px rgba(3,37,30,0.12); }
-    .range-track { height: 6px; border-radius: 999px; background: #DDE4E0; position: relative; margin: 6px 0; overflow: hidden; }
-    .range-fill { position: absolute; top: 0; bottom: 0; background: #03251E; border-radius: 999px; }
-    .btn-primary { background: #03251E; color: #FFFFFF; border-radius: 8px; padding: 11px 18px; font-weight: 600; font-size: 14px; cursor: pointer; transition: opacity .15s; }
-    .btn-primary:hover { opacity: 0.92; }
-    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-outline { background: #FFFFFF; color: #1A1C1B; border: 1px solid #C1C8C4; border-radius: 8px; padding: 9px 14px; font-weight: 500; font-size: 13px; cursor: pointer; }
-    .btn-outline:hover:not(:disabled) { border-color: #03251E; background: #F4F4F2; }
+    .font-display { font-family: "Barlow Condensed", system-ui, sans-serif; letter-spacing: -0.015em; }
+    .font-mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .card {
+      background: #FFFFFF;
+      border: 1px solid #DFE4E0;
+      border-radius: 16px;
+      box-shadow: 0 1px 2px rgba(3, 37, 30, 0.03), 0 6px 20px rgba(3, 37, 30, 0.025);
+    }
+    .card-soft {
+      background: #F4F5F2;
+      border: 1px solid #E3E7E4;
+      border-radius: 12px;
+    }
+    .nav-group {
+      background: #F1F3F0;
+      border: 1px solid #E2E6E3;
+      padding: 4px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .nav-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #46504C;
+      transition: all .18s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .nav-btn:hover { background: #FFFFFF; color: #03251E; }
+    .nav-btn.active {
+      background: #03251E;
+      color: #FFFFFF;
+      font-weight: 600;
+      box-shadow: 0 2px 6px rgba(3, 37, 30, 0.18);
+    }
+    .tab-pill { padding: 8px 16px; border-radius: 9px; font-size: 13px; font-weight: 500; color: #46504C; cursor: pointer; border: 1px solid transparent; transition: all .15s ease; }
+    .tab-pill.active { background: #03251E; color: #FFFFFF; font-weight: 600; }
+    .tab-pill:not(.active):hover { background: #EEF0ED; }
+    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; font-family: "IBM Plex Mono", monospace; }
+    .badge-ok { background: #D7F2E3; color: #0B462B; }
+    .badge-warn { background: #FEF2D4; color: #6E4200; }
+    .badge-bad { background: #FDE0DC; color: #93000A; }
+    .row-selected { background: #E3EFEA !important; }
+    .sample-card { border: 1px solid #DCE2DE; border-radius: 12px; padding: 14px 16px; cursor: pointer; text-align: left; background: #FFFFFF; transition: all .16s ease; }
+    .sample-card:hover { border-color: #03251E; transform: translateY(-1px); }
+    .sample-card.active { background: #E3EFEA; border-color: #03251E; }
+    input[type=text], input[type=number], textarea, select {
+      border: 1px solid #D3DAD6; border-radius: 10px; background: #FFFFFF; color: #161A18;
+      padding: 10px 14px; font-size: 14px; width: 100%; transition: border-color .15s, box-shadow .15s;
+    }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: #03251E; box-shadow: 0 0 0 3px rgba(3,37,30,0.09); }
+    .range-track { height: 7px; border-radius: 999px; background: #E2E8E5; position: relative; margin: 8px 0 6px; overflow: hidden; }
+    .range-fill { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, #0D4B3E, #03251E); border-radius: 999px; }
+    .btn-primary {
+      background: #03251E; color: #FFFFFF; border-radius: 10px; padding: 12px 20px; font-weight: 600; font-size: 14px;
+      cursor: pointer; transition: all .16s ease; box-shadow: 0 2px 8px rgba(3, 37, 30, 0.16);
+    }
+    .btn-primary:hover:not(:disabled) { background: #083B30; transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+    .btn-outline { background: #FFFFFF; color: #161A18; border: 1px solid #D3DAD6; border-radius: 10px; padding: 9px 15px; font-weight: 500; font-size: 13px; cursor: pointer; transition: all .15s ease; }
+    .btn-outline:hover:not(:disabled) { border-color: #03251E; background: #F4F5F2; }
     .btn-outline:disabled { opacity: 0.45; cursor: not-allowed; }
+    section > h1, section .page-title { letter-spacing: -0.02em; }
+    table th { padding-top: 13px; padding-bottom: 13px; }
+    table td { padding-top: 14px; padding-bottom: 14px; }
   </style>
 </head>
 <body class="min-h-screen">
   <!-- TOP NAVIGATION -->
-  <header class="bg-white border-b border-outline-variant sticky top-0 z-30">
-    <div class="max-w-[1320px] mx-auto px-4 h-16 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5 shrink-0">
-        <button onclick="switchTab('plan')" class="flex items-center gap-2 font-display font-bold text-2xl text-primary tracking-tight whitespace-nowrap shrink-0">
-          <span class="w-7 h-7 rounded bg-primary text-white inline-flex items-center justify-center text-sm font-mono shrink-0">₹</span>
+  <header class="bg-white/95 backdrop-blur border-b border-[#DFE4E0] sticky top-0 z-30">
+    <div class="max-w-[1380px] mx-auto px-6 lg:px-10 h-[72px] flex items-center justify-between gap-6">
+      <div class="flex items-center gap-3 shrink-0">
+        <button onclick="switchTab('plan')" class="flex items-center gap-2.5 font-display font-bold text-[26px] text-primary tracking-tight whitespace-nowrap shrink-0">
+          <span class="w-8 h-8 rounded-lg bg-primary text-white inline-flex items-center justify-center text-sm font-mono shrink-0 shadow-sm">₹</span>
           Spend It Right
         </button>
-        <span id="aiBadge" class="badge badge-ok hidden md:inline-flex whitespace-nowrap shrink-0">● LIVE AI</span>
       </div>
-      <nav class="flex items-center gap-0.5 shrink-0 flex-nowrap">
+      <nav class="nav-group shrink-0">
         <button class="nav-btn" data-tab="new" onclick="switchTab('new')">New plan</button>
         <button class="nav-btn active" data-tab="plan" onclick="switchTab('plan')">Plan</button>
         <button class="nav-btn" data-tab="analyze" onclick="switchTab('analyze')">Analyze link</button>
@@ -96,7 +138,10 @@
     </div>
   </header>
 
-  <main class="max-w-[1240px] mx-auto px-5 py-8">
+  <main class="max-w-[1380px] mx-auto px-6 lg:px-10 py-10">
+    <div class="flex justify-end mb-3">
+      <span id="aiBadge" class="badge badge-ok whitespace-nowrap shrink-0">● LIVE AI</span>
+    </div>
     <!-- ==================== TAB 1: NEW PLAN ==================== -->
     <section id="tab-new" class="hidden">
       <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
@@ -241,35 +286,35 @@
       </div>
 
       <!-- 5 KPI cards -->
-      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6" id="kpiRow"></div>
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8" id="kpiRow"></div>
 
       <!-- Main split: Creators table (left) + Why this creator panel (right) -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
-        <div class="lg:col-span-7">
-          <div class="flex items-center justify-between mb-2">
-            <h2 class="font-bold text-lg text-ink" id="creatorsHeading">Creators to back</h2>
-            <span class="text-xs text-muted">Click a row to inspect evidence</span>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 mb-8">
+        <div class="lg:col-span-8">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-bold text-xl text-ink" id="creatorsHeading">Creators to back</h2>
+            <span class="text-xs text-muted">Click any row to inspect model evidence</span>
           </div>
           <div class="card overflow-hidden">
             <div class="overflow-x-auto">
               <table class="w-full text-sm">
-                <thead class="bg-bg border-b border-outline-variant text-left text-[11px] font-mono uppercase text-muted">
+                <thead class="bg-[#F4F5F2] border-b border-[#DFE4E0] text-left text-[11px] font-mono uppercase text-muted">
                   <tr>
-                    <th class="px-3.5 py-2.5">Creator</th>
-                    <th class="px-2 py-2.5 text-center">Posts</th>
-                    <th class="px-2 py-2.5 text-right">Amount</th>
-                    <th class="px-3 py-2.5">Expected &amp; range</th>
-                    <th class="px-3 py-2.5">Risk &amp; trust</th>
+                    <th class="px-5 py-3">Creator</th>
+                    <th class="px-3 py-3 text-center">Posts</th>
+                    <th class="px-3 py-3 text-right">Amount</th>
+                    <th class="px-5 py-3">Expected &amp; 80% range</th>
+                    <th class="px-4 py-3">Risk &amp; trust</th>
                   </tr>
                 </thead>
-                <tbody id="chosenTbody" class="divide-y divide-outline-variant/60"></tbody>
+                <tbody id="chosenTbody" class="divide-y divide-[#E7ECE9]"></tbody>
               </table>
             </div>
           </div>
         </div>
 
-        <div class="lg:col-span-5">
-          <div class="card p-5 sticky top-20" id="evidencePanel">
+        <div class="lg:col-span-4">
+          <div class="card p-6 lg:p-7 sticky top-24" id="evidencePanel">
             <div class="text-sm text-muted">Select a creator to inspect model reasons and recent past posts.</div>
           </div>
         </div>

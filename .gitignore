@@ -1,0 +1,19 @@
+# Secrets / API keys
+.env
+*.env
+*key*
+*secret*
+
+# Raw and collected data (keep out of GitHub)
+*.csv
+*.xlsx
+*.xls
+found_channels.json
+verified_seed.json
+seed_verification_report.json
+
+# Python cache
+__pycache__/
+*.pyc
+.venv/
+venv/

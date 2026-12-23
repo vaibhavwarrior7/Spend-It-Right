@@ -1,0 +1,66 @@
+{
+  "collected_at_utc": "2026-12-23T12:01:11.194105+00:00",
+  "random_seed": 42,
+  "n_creators": 500,
+  "n_unique_creators": 500,
+  "n_posts": 89423,
+  "n_dup_video_rows": 0,
+  "n_missing_title": 0,
+  "n_missing_views": 0,
+  "n_zero_views": 768,
+  "n_neg_views": 0,
+  "n_missing_followers": 0,
+  "min_posts_per_creator": 40,
+  "median_posts_per_creator": 200.0,
+  "max_posts_per_creator": 200,
+  "creators_below_40_posts": 0,
+  "earliest_post_utc": "2008-08-12T00:53:42+00:00",
+  "latest_post_utc": "2026-12-23T12:00:12+00:00",
+  "overall_span_days": 6707,
+  "median_creator_span_days": 383.0,
+  "creators_with_12m_plus_span": 257,
+  "band_counts": {
+    "1m_plus": 100,
+    "10k_50k": 100,
+    "250k_1m": 100,
+    "under_10k": 100,
+    "50k_250k": 100
+  },
+  "seed_verified_in_final_500": 21,
+  "n_unseen_creators": 50,
+  "unseen_band_counts": {
+    "under_10k": 14,
+    "250k_1m": 11,
+    "10k_50k": 10,
+    "50k_250k": 9,
+    "1m_plus": 6
+  },
+  "split_dates_utc": {
+    "train_end_exclusive": "2026-08-03T00:00:00+00:00",
+    "tuning_start_inclusive": "2026-08-03T00:00:00+00:00",
+    "tuning_end_exclusive": "2026-09-28T00:00:00+00:00",
+    "final_test_start_inclusive": "2026-09-28T00:00:00+00:00",
+    "final_test_end_inclusive": "2026-11-23T00:00:00+00:00",
+    "buffer_start_exclusive": "2026-11-23T00:00:00+00:00"
+  },
+  "split_counts": {
+    "train": 47024,
+    "final_test": 16573,
+    "post_cutoff_buffer": 14435,
+    "tuning": 11391
+  },
+  "seen_vs_unseen_by_split": {
+    "seen": {
+      "final_test": 14688,
+      "post_cutoff_buffer": 13440,
+      "train": 42391,
+      "tuning": 10054
+    },
+    "unseen": {
+      "final_test": 1885,
+      "post_cutoff_buffer": 995,
+      "train": 4633,
+      "tuning": 1337
+    }
+  }
+}

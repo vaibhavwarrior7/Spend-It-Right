@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spend It Right — AI Creator Spending Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'primary': '#03251E',
+            'primary-container': '#1B3B33',
+            'secondary': '#54615D',
+            'secondary-container': '#D8E6E0',
+            'bg': '#F4F4F2',
+            'surface': '#FAF9F7',
+            'outline-variant': '#C1C8C4',
+            'ink': '#1A1C1B',
+            'muted': '#414846',
+            'success': '#146C43',
+            'success-bg': '#D1F2E1',
+            'warning': '#9A5B00',
+            'warning-bg': '#FEF0D1',
+            'danger': '#BA1A1A',
+            'danger-bg': '#FFDAD6',
+          },
+          fontFamily: {
+            display: ['"Barlow Condensed"', 'system-ui', 'sans-serif'],
+            sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
+          },
+        }
+      }
+    };
+  </script>
+  <style>
+    body { background: #FAF9F7; color: #1A1C1B; font-family: "IBM Plex Sans", system-ui, sans-serif; }
+    .font-display { font-family: "Barlow Condensed", system-ui, sans-serif; letter-spacing: -0.01em; }
+    .font-mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .card { background: #FFFFFF; border: 1px solid #C1C8C4; border-radius: 12px; }
+    .card-soft { background: #F4F4F2; border: 1px solid #C1C8C4; border-radius: 10px; }
+    .nav-btn { padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; color: #414846; transition: all .15s; white-space: nowrap; }
+    .nav-btn:hover { background: #EEEEEC; color: #03251E; }
+    .nav-btn.active { background: #03251E; color: #FFFFFF; font-weight: 600; }
+    .tab-pill { padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; color: #414846; cursor: pointer; border: 1px solid transparent; }
+    .tab-pill.active { background: #03251E; color: #FFFFFF; font-weight: 600; }
+    .tab-pill:not(.active):hover { background: #EEEEEC; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 6px; font-size: 11px; font-weight: 600; font-family: "IBM Plex Mono", monospace; }
+    .badge-ok { background: #D1F2E1; color: #0B462B; }
+    .badge-warn { background: #FEF0D1; color: #663C00; }
+    .badge-bad { background: #FFDAD6; color: #93000A; }
+    .row-selected { background: #D8E6E0 !important; }
+    .sample-card { border: 1px solid #C1C8C4; border-radius: 10px; padding: 12px; cursor: pointer; text-align: left; background: #FFFFFF; transition: all .15s; }
+    .sample-card:hover { border-color: #03251E; }
+    .sample-card.active { background: #D8E6E0; border-color: #03251E; }
+    input[type=text], input[type=number], textarea, select {
+      border: 1px solid #C1C8C4; border-radius: 8px; background: #FFFFFF; color: #1A1C1B;
+      padding: 9px 12px; font-size: 14px; width: 100%;
+    }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: #03251E; box-shadow: 0 0 0 2px rgba(3,37,30,0.12); }
+    .range-track { height: 6px; border-radius: 999px; background: #DDE4E0; position: relative; margin: 6px 0; overflow: hidden; }
+    .range-fill { position: absolute; top: 0; bottom: 0; background: #03251E; border-radius: 999px; }
+    .btn-primary { background: #03251E; color: #FFFFFF; border-radius: 8px; padding: 11px 18px; font-weight: 600; font-size: 14px; cursor: pointer; transition: opacity .15s; }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-outline { background: #FFFFFF; color: #1A1C1B; border: 1px solid #C1C8C4; border-radius: 8px; padding: 9px 14px; font-weight: 500; font-size: 13px; cursor: pointer; }
+    .btn-outline:hover:not(:disabled) { border-color: #03251E; background: #F4F4F2; }
+    .btn-outline:disabled { opacity: 0.45; cursor: not-allowed; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- TOP NAVIGATION -->
+  <header class="bg-white border-b border-outline-variant sticky top-0 z-30">
+    <div class="max-w-[1240px] mx-auto px-5 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <button onclick="switchTab('plan')" class="flex items-center gap-2 font-display font-bold text-2xl text-primary tracking-tight">
+          <span class="w-7 h-7 rounded bg-primary text-white inline-flex items-center justify-center text-sm font-mono">₹</span>
+          Spend It Right
+        </button>
+        <span class="badge badge-ok hidden sm:inline-flex">● LIVE MODELS · TUNING</span>
+      </div>
+      <nav class="flex items-center gap-1 overflow-x-auto">
+        <button class="nav-btn" data-tab="new" onclick="switchTab('new')">New plan</button>
+        <button class="nav-btn active" data-tab="plan" onclick="switchTab('plan')">Plan</button>
+        <button class="nav-btn" data-tab="agents" onclick="switchTab('agents')">Agents</button>
+        <button class="nav-btn" data-tab="ask" onclick="switchTab('ask')">Ask &amp; change</button>
+        <button class="nav-btn" data-tab="approve" onclick="switchTab('approve')">Approve</button>
+        <button class="nav-btn" data-tab="data" onclick="switchTab('data')">Data &amp; method</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-[1240px] mx-auto px-5 py-8">
+    <!-- ==================== TAB 1: NEW PLAN ==================== -->
+    <section id="tab-new" class="hidden">
+      <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+        <div>
+          <h1 class="font-display font-bold text-[42px] leading-[1.05] text-primary">New spending plan</h1>
+          <p class="text-muted text-sm mt-1">Describe your campaign in plain language, confirm your budget and creator limits, and generate a spending plan you can question and approve.</p>
+        </div>
+        <button class="btn-outline" onclick="selectSampleBrief('headset')">Reset default</button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left column -->
+        <div class="lg:col-span-7 space-y-6">
+          <div class="card p-6">
+            <h2 class="text-lg font-bold text-ink">1. Campaign brief</h2>
+            <p class="text-xs text-muted mt-0.5 mb-4">Write your brief in plain language, or pick one of the sample briefs from the problem statement.</p>
+            <div class="text-xs font-mono uppercase text-muted mb-2">Sample briefs</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+              <button class="sample-card active" id="sb-headset" onclick="selectSampleBrief('headset')">
+                <div class="font-semibold text-sm text-ink">Budget gaming headset</div>
+                <div class="text-xs text-muted mt-1">Launch awareness · Students (Best match to YouTube data)</div>
+              </button>
+              <button class="sample-card" id="sb-sunscreen" onclick="selectSampleBrief('sunscreen')">
+                <div class="font-semibold text-sm text-ink">Sunscreen for daily use</div>
+                <div class="text-xs text-muted mt-1">Reach first-time buyers · 18–30</div>
+              </button>
+              <button class="sample-card" id="sb-protein" onclick="selectSampleBrief('protein')">
+                <div class="font-semibold text-sm text-ink">High-protein snack</div>
+                <div class="text-xs text-muted mt-1">Repeat purchase · Working adults</div>
+              </button>
+            </div>
+
+            <label class="block text-xs font-semibold text-ink mb-1">Your brief in plain words</label>
+            <textarea id="briefText" rows="3" class="mb-4">Launching a budget gaming headset for students. We want gaming and tech review creators covering headsets, earbuds, laptops, and PC builds. Avoid violent or adult content.</textarea>
+
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-ink">Parsed brief (editable)</span>
+              <span class="text-xs text-muted">Check and edit what we understood</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+              <div><label class="block text-xs text-muted mb-1">Brand</label><input type="text" id="inBrand" value="Budget gaming headset" /></div>
+              <div><label class="block text-xs text-muted mb-1">Goal</label><input type="text" id="inGoal" value="Launch awareness" /></div>
+              <div><label class="block text-xs text-muted mb-1">Audience</label><input type="text" id="inAudience" value="Students" /></div>
+              <div><label class="block text-xs text-muted mb-1">Topics</label><input type="text" id="inTopics" value="gaming, technology reviews, headset, earbuds, pc build, bgmi, valorant, laptop" /></div>
+            </div>
+            <div><label class="block text-xs text-muted mb-1">Things to avoid</label><input type="text" id="inAvoid" value="violent, adult, nsfw, 18+, gambling, betting, rummy" /></div>
+            <p class="text-[11px] text-muted mt-2">Guides topic choices and explanations only; creator data does not include audience age demographics.</p>
+          </div>
+
+          <div class="card p-6">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-lg font-bold text-ink">Rate card by follower band</h2>
+              <span class="text-xs text-muted">Fixed cost per post used for every plan</span>
+            </div>
+            <table class="w-full text-sm">
+              <thead><tr class="border-b border-outline-variant text-left text-xs font-mono text-muted"><th class="py-2">Followers</th><th class="py-2 text-right">Price per post</th></tr></thead>
+              <tbody class="font-mono divide-y divide-outline-variant/60">
+                <tr><td class="py-2.5 font-sans">Under 10,000</td><td class="py-2.5 text-right">₹5,000</td></tr>
+                <tr><td class="py-2.5 font-sans">10,000 to 49,999</td><td class="py-2.5 text-right">₹12,000</td></tr>
+                <tr><td class="py-2.5 font-sans">50,000 to 249,999</td><td class="py-2.5 text-right">₹40,000</td></tr>
+                <tr><td class="py-2.5 font-sans">250,000 to 999,999</td><td class="py-2.5 text-right">₹1,20,000</td></tr>
+                <tr><td class="py-2.5 font-sans">1,000,000 or more (10L+)</td><td class="py-2.5 text-right">₹3,00,000</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Right column -->
+        <div class="lg:col-span-5 space-y-6">
+          <div class="card p-6">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-lg font-bold text-ink">2. Budget &amp; limits</h2>
+              <button class="text-xs underline text-primary" onclick="testImpossibleLimits()">Test impossible limits</button>
+            </div>
+            <label class="block text-xs font-semibold text-ink mb-1">Campaign budget (₹)</label>
+            <input type="number" id="inBudget" value="1000000" step="50000" min="5000" class="font-mono mb-1" />
+            <div class="text-xs text-muted mb-4" id="budgetFormatted">Formatted: ₹10,00,000 (default)</div>
+
+            <div class="grid grid-cols-2 gap-3 mb-4">
+              <div><label class="block text-xs text-muted mb-1">Minimum creators</label><input type="number" id="inMinC" value="4" min="1" class="font-mono" /></div>
+              <div><label class="block text-xs text-muted mb-1">Max 10L+ creators</label><input type="number" id="inMaxMega" value="2" min="0" class="font-mono" /></div>
+              <div><label class="block text-xs text-muted mb-1">Max posts per creator</label><input type="number" id="inMaxPosts" value="3" min="1" max="5" class="font-mono" /></div>
+              <div><label class="block text-xs text-muted mb-1">Max % budget / creator</label><input type="number" id="inMaxShare" value="35" min="5" max="100" class="font-mono" /></div>
+            </div>
+            <label class="block text-xs text-muted mb-1">Risk preference</label>
+            <select id="inRisk" class="font-sans">
+              <option value="0.05">Growth (low uncertainty penalty)</option>
+              <option value="0.15" selected>Balanced (default)</option>
+              <option value="0.28">Conservative (favor steadier ranges)</option>
+            </select>
+          </div>
+
+          <div class="card p-6">
+            <h2 class="text-lg font-bold text-ink">3. Build recommendation</h2>
+            <p class="text-xs text-muted mt-0.5 mb-4">Three trained agents check rising topics, predict creator views, and audit trust before splitting your budget. Nothing is spent until you approve.</p>
+            <div class="space-y-2.5 mb-5">
+              <div class="card-soft px-3.5 py-2.5 flex items-center justify-between">
+                <div><div class="text-sm font-semibold">↗ Trend Scout</div><div class="text-xs text-muted">4-week topic growth forecast (60 topics)</div></div>
+                <span class="font-mono text-xs text-success">Ready</span>
+              </div>
+              <div class="card-soft px-3.5 py-2.5 flex items-center justify-between">
+                <div><div class="text-sm font-semibold">∿ Influencer Intel</div><div class="text-xs text-muted">Next-post views &amp; 80% low–high range</div></div>
+                <span class="font-mono text-xs text-success">Ready</span>
+              </div>
+              <div class="card-soft px-3.5 py-2.5 flex items-center justify-between">
+                <div><div class="text-sm font-semibold">✓ Campaign Auditor</div><div class="text-xs text-muted">Spikes, gaps, topic shifts &amp; brief fit</div></div>
+                <span class="font-mono text-xs text-success">Ready</span>
+              </div>
+            </div>
+            <button id="genBtn" class="btn-primary w-full" onclick="generateNewPlan()">✦ Generate spending plan</button>
+            <p class="text-[11px] text-center text-muted mt-2.5">Past posts suggest what may work; they do not prove it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: PLAN MAIN SCREEN ==================== -->
+    <section id="tab-plan">
+      <div class="flex flex-wrap items-start justify-between gap-4 mb-5">
+        <div>
+          <h1 class="font-display font-bold text-[42px] leading-[1.05] text-primary">Recommended spending plan</h1>
+          <p class="text-muted text-sm mt-1" id="planSubtitle">Loading real model output…</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button class="btn-outline text-xs" onclick="switchTab('new')">Edit brief / budget</button>
+          <button class="btn-primary text-xs py-2" onclick="switchTab('approve')">Review &amp; approve →</button>
+        </div>
+      </div>
+
+      <!-- Limit warning banner (shown only if any hard limit is violated) -->
+      <div id="limitWarnBanner" class="hidden card p-4 mb-5 bg-danger-bg border-danger text-sm text-danger font-medium"></div>
+
+      <!-- 5 KPI cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6" id="kpiRow"></div>
+
+      <!-- Main split: Creators table (left) + Why this creator panel (right) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
+        <div class="lg:col-span-7">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="font-bold text-lg text-ink" id="creatorsHeading">Creators to back</h2>
+            <span class="text-xs text-muted">Click a row to inspect evidence</span>
+          </div>
+          <div class="card overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="bg-bg border-b border-outline-variant text-left text-[11px] font-mono uppercase text-muted">
+                  <tr>
+                    <th class="px-3.5 py-2.5">Creator</th>
+                    <th class="px-2 py-2.5 text-center">Posts</th>
+                    <th class="px-2 py-2.5 text-right">Amount</th>
+                    <th class="px-3 py-2.5">Expected &amp; range</th>
+                    <th class="px-3 py-2.5">Risk &amp; trust</th>
+                  </tr>
+                </thead>
+                <tbody id="chosenTbody" class="divide-y divide-outline-variant/60"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5">
+          <div class="card p-5 sticky top-20" id="evidencePanel">
+            <div class="text-sm text-muted">Select a creator to inspect model reasons and recent past posts.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom tabbed insight card -->
+      <div class="card p-5">
+        <div class="flex flex-wrap items-center gap-2 border-b border-outline-variant pb-3 mb-4">
+          <button class="tab-pill active" data-sub="risk" onclick="switchSubTab('risk')">How risk affected the choice</button>
+          <button class="tab-pill" data-sub="rejected" onclick="switchSubTab('rejected')" id="rejectedTabLabel">Rejected candidates</button>
+          <button class="tab-pill" data-sub="change" onclick="switchSubTab('change')">What would change this plan</button>
+        </div>
+        <div id="sub-risk"></div>
+        <div id="sub-rejected" class="hidden"></div>
+        <div id="sub-change" class="hidden"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: AGENTS ==================== -->
+    <section id="tab-agents" class="hidden">
+      <h1 class="font-display font-bold text-[42px] leading-[1.05] text-primary mb-1">Agents &amp; disagreements</h1>
+      <p class="text-muted text-sm mb-6">Live outputs from Trend Scout, Influencer Intel, and Campaign Auditor — plus every real disagreement settled for this plan.</p>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6" id="agentScoreCards"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 card p-5">
+          <h2 class="font-bold text-lg mb-3">Disagreements settled in this plan</h2>
+          <div id="agentDisagreements" class="space-y-3"></div>
+        </div>
+        <div class="lg:col-span-5 card p-5">
+          <h2 class="font-bold text-lg mb-1">Trend Scout · Top 10 rising topics</h2>
+          <p class="text-xs text-muted mb-3">Predicted log-growth over next 4 weeks from 60 fixed gaming/tech topics.</p>
+          <div id="agentTopics" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: ASK & CHANGE ==================== -->
+    <section id="tab-ask" class="hidden">
+      <h1 class="font-display font-bold text-[42px] leading-[1.05] text-primary mb-1">Ask &amp; change</h1>
+      <p class="text-muted text-sm mb-6">Ask follow-up questions or change the budget and risk level in plain words. Every number comes directly from your trained models.</p>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-8 card p-5 flex flex-col min-h-[420px]">
+          <div id="askLog" class="flex-1 space-y-3 overflow-y-auto max-h-[380px] mb-4 pr-1">
+            <div class="card-soft p-3.5 text-sm">
+              Hi! Ask me anything about the current spending plan — for example, cut the budget, switch to a more conservative plan, inspect disagreements, or ask why a creator was skipped.
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 mb-3" id="promptChips"></div>
+          <div class="flex gap-2">
+            <input type="text" id="askInput" placeholder="e.g. Cut the budget to ₹6,00,000" onkeydown="if(event.key==='Enter') sendAsk()" />
+            <button class="btn-primary px-6" onclick="sendAsk()">Send</button>
+          </div>
+        </div>
+        <div class="lg:col-span-4 card p-5" id="askSnapshot"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: APPROVE ==================== -->
+    <section id="tab-approve" class="hidden">
+      <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+        <div>
+          <h1 class="font-display font-bold text-[42px] leading-[1.05] text-primary">Review &amp; approve plan</h1>
+          <p class="text-muted text-sm mt-1" id="approveSub">Nothing is spent without your approval. Confirm the final list below or reject it to make changes.</p>
+        </div>
+        <span id="approvalPill" class="badge badge-warn">☐ Pending approval</span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-8 space-y-5">
+          <div class="card p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="font-bold text-lg text-ink">Plan summary to approve</h2>
+              <span class="font-mono text-xs text-muted" id="approveBudgetLabel">Budget: ₹10,00,000</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-5" id="approveKpis"></div>
+            <div class="overflow-x-auto border border-outline-variant rounded-lg mb-4">
+              <table class="w-full text-sm">
+                <thead class="bg-bg border-b border-outline-variant text-left text-xs font-mono text-muted">
+                  <tr><th class="px-3.5 py-2.5">Creator</th><th class="px-2 py-2.5 text-center">Posts</th><th class="px-3 py-2.5 text-right">Amount</th><th class="px-3.5 py-2.5 text-right">Expected range</th></tr>
+                </thead>
+                <tbody id="approveTbody" class="divide-y divide-outline-variant/60 font-mono"></tbody>
+              </table>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs" id="approveChecks"></div>
+          </div>
+
+          <div class="card-soft p-4 text-xs text-muted">
+            <strong class="text-ink">Important note:</strong> Past posts suggest what may work; they do not prove what will happen. Expected views are shown as a low-to-high 80% range so you can see the uncertainty before committing budget.
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 space-y-5">
+          <div class="card p-5">
+            <h2 class="font-bold text-lg text-ink">Your decision</h2>
+            <p class="text-xs text-muted mt-0.5 mb-4">Nothing is spent without your approval. Choose to approve this plan or reject it with a note.</p>
+            <label class="block text-xs font-semibold text-ink mb-1">Approval or rejection note (optional)</label>
+            <input type="text" id="decisionNote" placeholder="e.g. Approved for launch campaign" class="mb-4" />
+            <div class="flex gap-2">
+              <button class="btn-primary flex-1" onclick="submitDecision('approved')">✓ Approve plan</button>
+              <button class="btn-outline text-danger border-danger/50" onclick="submitDecision('rejected')">✕ Reject</button>
+            </div>
+            <div id="decisionSaved" class="text-xs text-muted mt-3 hidden"></div>
+          </div>
+
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-1">
+              <h2 class="font-bold text-lg text-ink">Export approved plan</h2>
+              <span id="lockIcon" class="text-muted text-sm">🔒</span>
+            </div>
+            <p class="text-xs text-muted mb-4" id="exportHint">Approve the plan above to unlock final export formats.</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnCopy" class="btn-outline text-xs" disabled onclick="copyPlanSummary()">Copy summary</button>
+              <button id="btnCsv" class="btn-outline text-xs" disabled onclick="window.location='/api/export.csv'">Download CSV</button>
+            </div>
+            <div id="copyToast" class="text-xs text-success mt-2 hidden">Copied summary to clipboard!</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: DATA & METHOD ==================== -->
+    <section id="tab-data" class="hidden">
+      <h1 class="font-display font-bold text-[42px] leading-[1.05] text-primary mb-1">Data &amp; method</h1>
+      <p class="text-muted text-sm mb-6">Verified YouTube Data API v3 dataset, frozen split dates, and honest limits from <code>DATA_NOTE.md</code>.</p>
+      <div id="dataContent" class="grid grid-cols-1 lg:grid-cols-2 gap-6"></div>
+    </section>
+  </main>
+
+  <script>
+    const fmt = n => Number(n || 0).toLocaleString('en-IN');
+    const shortNum = n => {
+      n = Number(n || 0);
+      if (n >= 100000) return (n / 100000).toFixed(1).replace(/\.0$/, '') + 'L';
+      if (n >= 1000) return Math.round(n / 1000) + 'k';
+      return String(n);
+    };
+
+    let STATE = { plan: null, approval: { status: 'pending' }, meta: null, selectedIdx: 0 };
+
+    const SAMPLES = {
+      headset: {
+        brand: 'Budget gaming headset',
+        goal: 'Launch awareness',
+        audience: 'Students',
+        topics: 'gaming, technology reviews, headset, earbuds, pc build, bgmi, valorant, laptop',
+        avoid: 'violent, adult, nsfw, 18+, gambling, betting, rummy',
+        text: 'Launching a budget gaming headset for students. We want gaming and tech review creators covering headsets, earbuds, laptops, and PC builds. Avoid violent or adult content.',
+      },
+      sunscreen: {
+        brand: 'Sunscreen for daily use',
+        goal: 'Reach first-time buyers',
+        audience: 'Ages 18 to 30',
+        topics: 'skincare, beauty, outdoor life, review',
+        avoid: 'medical claims',
+        text: 'We are launching a daily-use sunscreen for first-time buyers aged 18 to 30. Avoid any medical claims. (Note: our YouTube dataset is gaming/tech focused.)',
+      },
+      protein: {
+        brand: 'High-protein snack',
+        goal: 'Repeat purchase',
+        audience: 'Working adults',
+        topics: 'fitness, cooking, daily routines, review',
+        avoid: 'extreme dieting',
+        text: 'Promoting a high-protein snack for working adults to drive repeat purchases. Avoid extreme dieting. (Note: our YouTube dataset is gaming/tech focused.)',
+      }
+    };
+
+    function selectSampleBrief(key) {
+      ['headset', 'sunscreen', 'protein'].forEach(k => document.getElementById('sb-' + k).classList.toggle('active', k === key));
+      const s = SAMPLES[key];
+      document.getElementById('inBrand').value = s.brand;
+      document.getElementById('inGoal').value = s.goal;
+      document.getElementById('inAudience').value = s.audience;
+      document.getElementById('inTopics').value = s.topics;
+      document.getElementById('inAvoid').value = s.avoid;
+      document.getElementById('briefText').value = s.text;
+    }
+
+    function testImpossibleLimits() {
+      document.getElementById('inBudget').value = 50000;
+      document.getElementById('inMinC').value = 12;
+      document.getElementById('inMaxMega').value = 0;
+      document.getElementById('inMaxPosts').value = 1;
+      document.getElementById('inMaxShare').value = 10;
+      updateBudgetFmt();
+    }
+
+    function updateBudgetFmt() {
+      const val = Number(document.getElementById('inBudget').value || 0);
+      document.getElementById('budgetFormatted').textContent = `Formatted: ₹${fmt(val)}${val === 1000000 ? ' (default)' : ''}`;
+    }
+    document.getElementById('inBudget').addEventListener('input', updateBudgetFmt);
+
+    function switchTab(tab) {
+      ['new', 'plan', 'agents', 'ask', 'approve', 'data'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    }
+
+    function switchSubTab(sub) {
+      ['risk', 'rejected', 'change'].forEach(s => {
+        document.getElementById('sub-' + s).classList.toggle('hidden', s !== sub);
+      });
+      document.querySelectorAll('.tab-pill').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+    }
+
+    function riskBadge(tier) {
+      if (tier === 'clean') return `<span class="badge badge-ok">Low risk</span>`;
+      if (tier === 'caution') return `<span class="badge badge-warn">Moderate risk</span>`;
+      return `<span class="badge badge-bad">High risk</span>`;
+    }
+
+    function renderEvidence(c) {
+      if (!c) {
+        document.getElementById('evidencePanel').innerHTML = `<div class="text-sm text-muted">No creator selected.</div>`;
+        return;
+      }
+      const postsHtml = (c.recent_posts || []).map(pt => `
+        <div class="flex items-start justify-between gap-3 py-2 border-b border-outline-variant/60 last:border-0">
+          <div class="min-w-0">
+            <div class="text-xs font-medium text-ink truncate">${pt.title}</div>
+            <div class="text-[11px] font-mono text-muted">${pt.date} · ${pt.days_ago}d ago</div>
+          </div>
+          <div class="text-xs font-mono font-semibold text-ink whitespace-nowrap">${fmt(pt.views)} views</div>
+        </div>
+      `).join('') || `<div class="text-xs text-muted">No allowed recent posts to display.</div>`;
+
+      document.getElementById('evidencePanel').innerHTML = `
+        <div class="flex items-start justify-between gap-3 mb-1">
+          <div class="text-[11px] font-mono uppercase text-muted">Why this creator</div>
+          ${riskBadge(c.risk_tier)}
+        </div>
+        <h3 class="text-xl font-bold text-ink">${c.name}</h3>
+        <div class="text-xs font-mono text-muted mb-4">${shortNum(c.followers)} followers · ${c.posts} post(s) · ₹${fmt(c.total_cost)} (${c.budget_share_pct}%)</div>
+        <div class="text-xs font-semibold text-ink mb-2">Main reasons</div>
+        <ul class="text-xs text-muted space-y-1.5 list-disc pl-4 mb-4">
+          ${(c.reasons || []).map(r => `<li>${r}</li>`).join('')}
+        </ul>
+        <div class="card-soft p-3.5 grid grid-cols-2 gap-3 mb-4">
+          <div><div class="text-[11px] font-mono text-muted">Usual result / post</div><div class="font-mono font-semibold text-sm mt-0.5">${fmt(c.usual_views_per_post)} views</div></div>
+          <div><div class="text-[11px] font-mono text-muted">Predicted next post</div><div class="font-mono font-semibold text-sm mt-0.5 text-primary">${fmt(c.expected_views_per_post)} views</div></div>
+        </div>
+        <div class="text-xs font-semibold text-ink mb-1">Recent allowed past posts</div>
+        <div>${postsHtml}</div>
+      `;
+    }
+
+    function selectCreator(idx) {
+      STATE.selectedIdx = idx;
+      document.querySelectorAll('#chosenTbody tr').forEach((tr, i) => tr.classList.toggle('row-selected', i === idx));
+      renderEvidence(STATE.plan.chosen[idx]);
+    }
+
+    function renderAll() {
+      const p = STATE.plan;
+      const ap = STATE.approval;
+      const lc = p.limits_check;
+      const totalPosts = p.chosen.reduce((s, c) => s + c.posts, 0);
+
+      document.getElementById('planSubtitle').textContent = `${p.brief.brand} · ₹${fmt(p.budget)} budget · Plan date ${p.plan_date} · Click any creator row for reasons and real past post evidence.`;
+
+      const badLimits = [];
+      if (!lc.min_4_ok) badLimits.push(`Only ${lc.creators_backed} creators backed (min ${p.limits.min_creators})`);
+      if (!lc.max_2_mega_ok) badLimits.push(`${lc.mega_backed} mega creators (max ${p.limits.max_mega})`);
+      if (!lc.max_3_posts_ok) badLimits.push(`Max posts ${lc.max_posts_per_creator} (limit ${p.limits.max_posts})`);
+      if (!lc.max_35_pct_ok) badLimits.push(`Max creator share ${lc.max_budget_share_pct}% (limit ${p.limits.max_share_pct}%)`);
+      const warnEl = document.getElementById('limitWarnBanner');
+      if (badLimits.length) {
+        warnEl.classList.remove('hidden');
+        warnEl.textContent = `⚠ Limit check failed: ${badLimits.join(' · ')}. Try increasing budget or relaxing limits.`;
+      } else {
+        warnEl.classList.add('hidden');
+      }
+
+      const spentPct = ((p.spent / Math.max(p.budget, 1)) * 100).toFixed(1);
+      document.getElementById('kpiRow').innerHTML = `
+        <div class="card p-4"><div class="text-xs font-mono text-muted">Total spent</div><div class="font-mono font-bold text-2xl text-ink mt-1">₹${fmt(p.spent)}</div><div class="text-xs text-muted mt-1">${spentPct}% of ₹${fmt(p.budget)}</div></div>
+        <div class="card p-4"><div class="text-xs font-mono text-muted">Budget left</div><div class="font-mono font-bold text-2xl text-ink mt-1">₹${fmt(p.remaining)}</div><div class="text-xs text-muted mt-1">Unspent reserve</div></div>
+        <div class="card p-4"><div class="text-xs font-mono text-muted">Creators</div><div class="font-mono font-bold text-2xl text-ink mt-1">${lc.creators_backed}</div><div class="text-xs text-muted mt-1">Min ${p.limits.min_creators} · ${lc.mega_backed} with 10L+</div></div>
+        <div class="card p-4"><div class="text-xs font-mono text-muted">Posts</div><div class="font-mono font-bold text-2xl text-ink mt-1">${totalPosts}</div><div class="text-xs text-muted mt-1">Max ${p.limits.max_posts} per creator</div></div>
+        <div class="card p-4 col-span-2 lg:col-span-1"><div class="text-xs font-mono text-muted">Expected result</div><div class="font-mono font-bold text-xl text-primary mt-1">${fmt(p.totals.expected_views)} views</div><div class="text-[11px] font-mono text-muted mt-1">Low ${fmt(p.totals.low_views)} – High ${fmt(p.totals.high_views)}</div></div>
+      `;
+
+      document.getElementById('creatorsHeading').textContent = `Creators to back (${p.chosen.length})`;
+      const maxHi = Math.max(...p.chosen.map(c => c.high_views), 1);
+      document.getElementById('chosenTbody').innerHTML = p.chosen.map((c, idx) => {
+        const leftPct = Math.min(100, (c.low_views / maxHi) * 100);
+        const widthPct = Math.max(4, Math.min(100 - leftPct, ((c.high_views - c.low_views) / maxHi) * 100));
+        return `
+          <tr class="cursor-pointer hover:bg-bg/70 ${idx === STATE.selectedIdx ? 'row-selected' : ''}" onclick="selectCreator(${idx})">
+            <td class="px-3.5 py-3">
+              <div class="font-semibold text-ink">${c.name}</div>
+              <div class="text-[11px] font-mono text-muted">${shortNum(c.followers)} · ${c.band}</div>
+            </td>
+            <td class="px-2 py-3 text-center font-mono">${c.posts}</td>
+            <td class="px-2 py-3 text-right font-mono">
+              <div>₹${fmt(c.total_cost)}</div>
+              <div class="text-[11px] text-muted">${c.budget_share_pct}%</div>
+            </td>
+            <td class="px-3 py-3 min-w-[165px]">
+              <div class="font-mono text-xs font-semibold">${fmt(c.expected_views)} views</div>
+              <div class="range-track"><div class="range-fill" style="left:${leftPct}%;width:${widthPct}%"></div></div>
+              <div class="text-[11px] font-mono text-muted">${fmt(c.low_views)} – ${fmt(c.high_views)}</div>
+            </td>
+            <td class="px-3 py-3">${riskBadge(c.risk_tier)}<div class="text-[11px] text-muted mt-1">Verified API</div></td>
+          </tr>
+        `;
+      }).join('');
+
+      STATE.selectedIdx = Math.min(STATE.selectedIdx, Math.max(0, p.chosen.length - 1));
+      renderEvidence(p.chosen[STATE.selectedIdx]);
+
+      // Bottom tabs
+      const steady = p.chosen[0];
+      const risky = p.rejected.find(r => r.risk_tier !== 'clean') || p.rejected[0];
+      document.getElementById('sub-risk').innerHTML = `
+        <p class="text-sm text-muted mb-4">When two creators have similar expected views per rupee, the planner penalizes wide uncertainty ranges (λ = ${p.brief.risk_aversion.toFixed(2)}) and applies Campaign Auditor trust weights so your budget is less likely to under-deliver.</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${steady ? `<div class="card-soft p-4">
+            <div class="flex justify-between items-center mb-1"><strong>${steady.name} (Chosen · ${steady.posts} post${steady.posts>1?'s':''})</strong>${riskBadge(steady.risk_tier)}</div>
+            <div class="font-mono text-xs text-ink">Expected: ${fmt(steady.expected_views_per_post)} views / post</div>
+            <div class="font-mono text-xs text-muted mb-2">80% range: ${fmt(steady.low_views_per_post)} – ${fmt(steady.high_views_per_post)} views</div>
+            <div class="text-xs text-muted">${steady.audit_reason}</div>
+          </div>` : ''}
+          ${risky ? `<div class="card-soft p-4">
+            <div class="flex justify-between items-center mb-1"><strong>${risky.name} (Skipped)</strong>${riskBadge(risky.risk_tier)}</div>
+            <div class="font-mono text-xs text-ink">Expected: ${fmt(risky.expected_views_per_post)} views / post</div>
+            <div class="font-mono text-xs text-muted mb-2">80% range: ${fmt(risky.low_views_per_post)} – ${fmt(risky.high_views_per_post)} views</div>
+            <div class="text-xs text-muted">${risky.reason}</div>
+          </div>` : ''}
+        </div>
+      `;
+
+      document.getElementById('rejectedTabLabel').textContent = `Rejected candidates (${p.rejected.length})`;
+      document.getElementById('sub-rejected').innerHTML = `
+        <div class="overflow-x-auto"><table class="w-full text-xs">
+          <thead><tr class="border-b border-outline-variant text-left font-mono text-muted"><th class="py-2">Creator</th><th class="py-2">Band</th><th class="py-2 text-right">Cost/post</th><th class="py-2 text-right">Expected/post</th><th class="py-2 px-2">Risk</th><th class="py-2">Why skipped</th></tr></thead>
+          <tbody class="divide-y divide-outline-variant/60">${p.rejected.map(r => `
+            <tr><td class="py-2 font-semibold">${r.name}</td><td class="py-2 font-mono">${r.band}</td><td class="py-2 text-right font-mono">₹${fmt(r.price_per_post)}</td><td class="py-2 text-right font-mono">${fmt(r.expected_views_per_post)}</td><td class="py-2 px-2">${riskBadge(r.risk_tier)}</td><td class="py-2 text-muted">${r.reason}</td></tr>
+          `).join('')}</tbody>
+        </table></div>
+      `;
+      document.getElementById('sub-change').innerHTML = `<ul class="text-sm text-muted space-y-2 list-disc pl-5">${p.what_would_change_plan.map(x => `<li>${x}</li>`).join('')}</ul>`;
+
+      // Agents tab
+      document.getElementById('agentDisagreements').innerHTML = p.disagreements.length
+        ? p.disagreements.map(d => `
+          <div class="card-soft p-3.5 border-l-4 border-l-warning text-xs">
+            <div class="font-bold text-sm text-ink mb-1">${d.name}</div>
+            <div><span class="font-mono text-muted">Agent A:</span> ${d.trend_scout_view || d.influencer_intel_view}</div>
+            <div class="mt-0.5"><span class="font-mono text-muted">Campaign Auditor:</span> ${d.campaign_auditor_view}</div>
+            <div class="mt-1.5 text-primary font-semibold">Decision: ${d.decision}</div>
+            <div class="text-muted mt-0.5">${d.why}</div>
+          </div>`).join('')
+        : `<div class="text-sm text-muted">No disagreements triggered for this pool.</div>`;
+
+      document.getElementById('agentTopics').innerHTML = p.top_rising_topics.map((t, i) => `
+        <div class="card-soft px-3 py-2 flex items-center justify-between text-xs">
+          <span class="font-semibold"><span class="font-mono text-muted mr-2">${i+1}.</span>${t.topic}</span>
+          <span class="font-mono font-semibold text-success">${t.pred_log_growth >= 0 ? '+' : ''}${(t.pred_log_growth * 100).toFixed(1)}%</span>
+        </div>`).join('');
+
+      // Ask snapshot
+      const firstRej = p.rejected[0] ? p.rejected[0].name : 'creator';
+      document.getElementById('promptChips').innerHTML = [
+        'Cut the budget to ₹6,00,000',
+        'Be more conservative',
+        `Why not ${firstRej}?`,
+        'Show disagreements',
+        'Top rising topics',
+      ].map(txt => `<button class="btn-outline text-xs py-1 px-2.5" onclick="document.getElementById('askInput').value='${txt.replace(/'/g, "\\'")}';sendAsk()">${txt}</button>`).join('');
+
+      document.getElementById('askSnapshot').innerHTML = `
+        <h3 class="font-bold text-base mb-3">Live plan snapshot</h3>
+        <div class="space-y-2 text-xs font-mono">
+          <div class="flex justify-between"><span class="text-muted font-sans">Budget</span><span>₹${fmt(p.budget)}</span></div>
+          <div class="flex justify-between"><span class="text-muted font-sans">Spent</span><span>₹${fmt(p.spent)}</span></div>
+          <div class="flex justify-between"><span class="text-muted font-sans">Creators</span><span>${p.chosen.length}</span></div>
+          <div class="flex justify-between"><span class="text-muted font-sans">Expected views</span><span>${fmt(p.totals.expected_views)}</span></div>
+          <div class="flex justify-between"><span class="text-muted font-sans">Cost / 1K views</span><span>₹${fmt(p.totals.cost_per_1k_expected_views)}</span></div>
+          <div class="flex justify-between"><span class="text-muted font-sans">Risk aversion (λ)</span><span>${p.brief.risk_aversion.toFixed(2)}</span></div>
+          <div class="flex justify-between"><span class="text-muted font-sans">Disagreements</span><span>${p.disagreements.length}</span></div>
+        </div>
+      `;
+
+      // Approve tab
+      document.getElementById('approveSub').textContent = `${p.brief.brand} · Nothing is spent without your approval. Confirm the final list below or reject it to make changes.`;
+      document.getElementById('approveBudgetLabel').textContent = `Budget: ₹${fmt(p.budget)}`;
+      document.getElementById('approveKpis').innerHTML = `
+        <div><div class="text-xs font-mono text-muted">Total spend</div><div class="font-mono font-bold text-xl">₹${fmt(p.spent)}</div></div>
+        <div><div class="text-xs font-mono text-muted">Budget left</div><div class="font-mono font-bold text-xl">₹${fmt(p.remaining)}</div></div>
+        <div><div class="text-xs font-mono text-muted">Creators / Posts</div><div class="font-mono font-bold text-xl">${p.chosen.length} / ${totalPosts}</div></div>
+        <div><div class="text-xs font-mono text-muted">Expected views</div><div class="font-mono font-bold text-xl">${fmt(p.totals.expected_views)}</div><div class="text-[11px] font-mono text-muted">${fmt(p.totals.low_views)} – ${fmt(p.totals.high_views)}</div></div>
+      `;
+      document.getElementById('approveTbody').innerHTML = p.chosen.map(c => `
+        <tr>
+          <td class="px-3.5 py-2.5 font-sans font-medium">${c.name} <span class="text-muted text-xs">(${shortNum(c.followers)})</span></td>
+          <td class="px-2 py-2.5 text-center">${c.posts}</td>
+          <td class="px-3 py-2.5 text-right">₹${fmt(c.total_cost)}</td>
+          <td class="px-3.5 py-2.5 text-right text-xs text-muted">${fmt(c.low_views)} – ${fmt(c.high_views)}</td>
+        </tr>`).join('');
+      document.getElementById('approveChecks').innerHTML = `
+        <div class="${lc.min_4_ok?'text-success':'text-danger'}">● At least ${p.limits.min_creators} creators (${lc.creators_backed} selected)</div>
+        <div class="${lc.max_2_mega_ok?'text-success':'text-danger'}">● Max ${p.limits.max_mega} with 10L+ followers (${lc.mega_backed} selected)</div>
+        <div class="${lc.max_3_posts_ok?'text-success':'text-danger'}">● Max ${p.limits.max_posts} posts per creator (max ${lc.max_posts_per_creator})</div>
+        <div class="${lc.max_35_pct_ok?'text-success':'text-danger'}">● Max ${p.limits.max_share_pct}% of budget per creator (${lc.max_budget_share_pct}%)</div>
+      `;
+
+      renderApprovalState(ap);
+    }
+
+    function renderApprovalState(ap) {
+      const pill = document.getElementById('approvalPill');
+      const locked = ap.status !== 'approved';
+      document.getElementById('btnCopy').disabled = locked;
+      document.getElementById('btnCsv').disabled = locked;
+      document.getElementById('lockIcon').textContent = locked ? '🔒' : '🔓';
+      document.getElementById('exportHint').textContent = locked
+        ? 'Approve the plan above to unlock final export formats.'
+        : 'Unlocked — export or copy your approved spending plan.';
+      if (ap.status === 'approved') {
+        pill.className = 'badge badge-ok';
+        pill.textContent = '✓ Approved';
+      } else if (ap.status === 'rejected') {
+        pill.className = 'badge badge-bad';
+        pill.textContent = '✕ Rejected';
+      } else {
+        pill.className = 'badge badge-warn';
+        pill.textContent = '☐ Pending approval';
+      }
+      const saved = document.getElementById('decisionSaved');
+      if (ap.decided_at) {
+        saved.classList.remove('hidden');
+        saved.textContent = `Decision "${ap.status}" recorded at ${ap.decided_at}${ap.note ? ' — ' + ap.note : ''}`;
+      } else {
+        saved.classList.add('hidden');
+      }
+    }
+
+    function renderMeta() {
+      const m = STATE.meta;
+      if (!m) return;
+      const ii = m.influencer_intel || {};
+      const ts = m.trend_scout || {};
+      const ca = m.campaign_auditor || {};
+      const sp = m.spending_plan || {};
+      const ds = m.data_summary || {};
+
+      document.getElementById('agentScoreCards').innerHTML = `
+        <div class="card p-5">
+          <div class="text-xs font-mono uppercase text-muted">Influencer Intel (Tuning)</div>
+          <div class="font-mono font-bold text-2xl text-primary mt-1">${ii.hgb_absolute_error ? ii.hgb_absolute_error.mae : '—'} MAE</div>
+          <div class="text-xs text-muted mt-1">vs baseline ${ii.baseline_usual_result ? ii.baseline_usual_result.mae : '—'} · 80% coverage ${ii.hgb_absolute_error ? (ii.hgb_absolute_error.coverage_80_raw*100).toFixed(1)+'%' : '—'}</div>
+          <span class="badge badge-ok mt-2">Clear win (95% CI &gt; 0)</span>
+        </div>
+        <div class="card p-5">
+          <div class="text-xs font-mono uppercase text-muted">Trend Scout (Tuning · 5 wks)</div>
+          <div class="font-mono font-bold text-2xl text-primary mt-1">${ts.avg_model_hits_top10 || '—'} / 10 hits</div>
+          <div class="text-xs text-muted mt-1">vs last-month ${ts.avg_last_month_hits_top10 || '—'} · random ${ts.avg_random_hits_top10 || '—'}</div>
+          <span class="badge badge-ok mt-2">Beats both baselines</span>
+        </div>
+        <div class="card p-5">
+          <div class="text-xs font-mono uppercase text-muted">Campaign Auditor v3 (20 draws)</div>
+          <div class="font-mono font-bold text-2xl text-primary mt-1">${ca.campaign_auditor_v3 ? ca.campaign_auditor_v3.avg_caught_out_of_10 : '—'} / 10 caught</div>
+          <div class="text-xs text-muted mt-1">vs jump baseline ${ca.baseline_jump ? ca.baseline_jump.avg_caught_out_of_10 : '—'} / 10</div>
+          <span class="badge badge-ok mt-2">2.3× better than baseline</span>
+        </div>
+      `;
+
+      const splits = ds.split_dates_utc || {};
+      const counts = ds.split_counts || {};
+      document.getElementById('dataContent').innerHTML = `
+        <div class="card p-6">
+          <h2 class="font-bold text-lg mb-3">Dataset snapshot</h2>
+          <div class="space-y-2 text-sm">
+            <div class="flex justify-between border-b border-outline-variant/60 pb-2"><span class="text-muted">Source</span><span class="font-semibold">YouTube Data API v3</span></div>
+            <div class="flex justify-between border-b border-outline-variant/60 pb-2"><span class="text-muted">Verified creators</span><span class="font-mono font-semibold">${fmt(ds.n_creators)} (100 per band)</span></div>
+            <div class="flex justify-between border-b border-outline-variant/60 pb-2"><span class="text-muted">Total posts</span><span class="font-mono font-semibold">${fmt(ds.n_posts)}</span></div>
+            <div class="flex justify-between border-b border-outline-variant/60 pb-2"><span class="text-muted">Unseen creators (10%)</span><span class="font-mono font-semibold">${ds.n_unseen_creators} (locked)</span></div>
+            <div class="flex justify-between border-b border-outline-variant/60 pb-2"><span class="text-muted">Random seed</span><span class="font-mono font-semibold">${ds.random_seed}</span></div>
+            <div class="flex justify-between"><span class="text-muted">Median history / creator</span><span class="font-mono font-semibold">${ds.median_creator_span_days} days</span></div>
+          </div>
+        </div>
+        <div class="card p-6">
+          <h2 class="font-bold text-lg mb-3">Frozen split dates (UTC)</h2>
+          <div class="space-y-2 text-xs font-mono">
+            <div class="card-soft p-3 flex justify-between"><span>Training (&lt; ${(splits.train_end_exclusive||'').slice(0,10)})</span><span>${fmt(counts.train)} posts</span></div>
+            <div class="card-soft p-3 flex justify-between"><span>Tuning (${(splits.tuning_start_inclusive||'').slice(0,10)} → ${(splits.tuning_end_exclusive||'').slice(0,10)})</span><span>${fmt(counts.tuning)} posts</span></div>
+            <div class="card-soft p-3 flex justify-between border-warning bg-warning-bg/50"><span>Final test (LOCKED: ${(splits.final_test_start_inclusive||'').slice(0,10)} → ${(splits.final_test_end_inclusive||'').slice(0,10)})</span><span>${fmt(counts.final_test)} posts</span></div>
+            <div class="card-soft p-3 flex justify-between"><span>30-day buffer (excluded)</span><span>${fmt(counts.post_cutoff_buffer)} posts</span></div>
+          </div>
+        </div>
+        <div class="card p-6 lg:col-span-2">
+          <h2 class="font-bold text-lg mb-3">5-Date Tuning Evaluation (Spending Plan Totals)</h2>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
+            ${sp.totals ? Object.entries(sp.totals).map(([k,v]) => `
+              <div class="card-soft p-3">
+                <div class="text-[10px] font-mono text-muted uppercase">${k.replace(/_views$/,'').replace(/_/g,' ')}</div>
+                <div class="font-mono font-bold text-sm mt-1">${fmt(v)}</div>
+              </div>`).join('') : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    async function loadInitial() {
+      const [pRes, mRes] = await Promise.all([fetch('/api/plan'), fetch('/api/meta')]);
+      const pData = await pRes.json();
+      STATE.plan = pData.plan;
+      STATE.approval = pData.approval;
+      STATE.meta = await mRes.json();
+      renderAll();
+      renderMeta();
+    }
+
+    async function generateNewPlan() {
+      const btn = document.getElementById('genBtn');
+      btn.disabled = true;
+      btn.textContent = 'Running 3 trained agents…';
+      try {
+        const res = await fetch('/api/plan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            brand: document.getElementById('inBrand').value,
+            goal: document.getElementById('inGoal').value,
+            audience: document.getElementById('inAudience').value,
+            topics: document.getElementById('inTopics').value,
+            avoid: document.getElementById('inAvoid').value,
+            budget: Number(document.getElementById('inBudget').value),
+            risk_aversion: Number(document.getElementById('inRisk').value),
+            min_creators: Number(document.getElementById('inMinC').value),
+            max_mega: Number(document.getElementById('inMaxMega').value),
+            max_posts: Number(document.getElementById('inMaxPosts').value),
+            max_share_pct: Number(document.getElementById('inMaxShare').value),
+          })
+        });
+        const data = await res.json();
+        STATE.plan = data.plan;
+        STATE.approval = data.approval;
+        STATE.selectedIdx = 0;
+        renderAll();
+        switchTab('plan');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✦ Generate spending plan';
+      }
+    }
+
+    async function sendAsk() {
+      const inp = document.getElementById('askInput');
+      const msg = inp.value.trim();
+      if (!msg) return;
+      const log = document.getElementById('askLog');
+      log.innerHTML += `<div class="ml-auto bg-primary text-white rounded-lg px-3.5 py-2.5 text-sm max-w-[80%]">${msg}</div>`;
+      inp.value = '';
+      const res = await fetch('/api/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: msg })
+      });
+      const data = await res.json();
+      log.innerHTML += `<div class="card-soft px-3.5 py-2.5 text-sm max-w-[92%]">${data.answer}</div>`;
+      log.scrollTop = log.scrollHeight;
+      if (data.updated) {
+        STATE.plan = data.plan;
+        STATE.approval = data.approval;
+        renderAll();
+      }
+    }
+
+    async function submitDecision(status) {
+      const res = await fetch('/api/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, note: document.getElementById('decisionNote').value })
+      });
+      const data = await res.json();
+      STATE.approval = data.approval;
+      renderApprovalState(data.approval);
+    }
+
+    async function copyPlanSummary() {
+      const p = STATE.plan;
+      const lines = [
+        `Spend It Right — Approved Plan (${p.plan_date})`,
+        `Brief: ${p.brief.brand} | Budget: ₹${fmt(p.budget)} | Spent: ₹${fmt(p.spent)}`,
+        `Expected views: ${fmt(p.totals.expected_views)} (80% range: ${fmt(p.totals.low_views)} – ${fmt(p.totals.high_views)})`,
+        '',
+        ...p.chosen.map(c => `- ${c.name} (${c.band}): ${c.posts} post(s), ₹${fmt(c.total_cost)}, expected ${fmt(c.expected_views)} views [${c.risk_tier}]`),
+      ];
+      await navigator.clipboard.writeText(lines.join('\n'));
+      const t = document.getElementById('copyToast');
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2500);
+    }
+
+    loadInitial();
+  </script>
+</body>
+</html>

@@ -123,7 +123,15 @@ def call_gemini(prompt, system_instruction, response_json=False, sess=None):
             sess["ai_cost"]["cost_usd"] = round(sess["ai_cost"]["cost_usd"] + cost_usd, 6)
             sess["ai_cost"]["cost_inr"] = round(sess["ai_cost"]["cost_inr"] + cost_inr, 4)
         return text, usage
-    except Exception:
+    except urllib.error.HTTPError as e:
+        try:
+            err_body = e.read().decode("utf-8")[:240]
+        except Exception:
+            err_body = ""
+        print(f"[Gemini HTTP {e.code}] model={GEMINI_MODEL}: {err_body}", flush=True)
+        return None, None
+    except Exception as e:
+        print(f"[Gemini error] model={GEMINI_MODEL}: {type(e).__name__}: {e}", flush=True)
         return None, None
 
 
@@ -404,7 +412,7 @@ def fast_optimize_plan(brief, limits, toggles=None, excluded_ids=None):
 def deterministic_parse_brief(text, base_brief):
     brief = dict(base_brief)
     tl = text.strip().lower()
-    m_lakh = re.search(r"(\d+(?:\.\d+)?)\s*(?:lakh|lac|l)\b", tl)
+    m_lakh = re.search(r"(\d+(?:\.\d+)?)\s*(?:lakhs?|lacs?|l)\b", tl)
     m_rs = re.search(r"(?:₹|rs\.?|inr|budget(?:\s+to|\s+of|\s+is)?)\s*([\d,]+)", tl)
     m_k = re.search(r"(\d+(?:\.\d+)?)\s*k\b", tl)
     if m_lakh:

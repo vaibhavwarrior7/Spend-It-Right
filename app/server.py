@@ -31,7 +31,7 @@ import db as store
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = int(os.environ.get("PORT", "8000"))
 HOST = os.environ.get("HOST", "0.0.0.0")
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 # Approximate published pricing (USD per 1M tokens) for transparent cost reporting
 PRICE_IN_PER_M = 0.30
 PRICE_OUT_PER_M = 2.50

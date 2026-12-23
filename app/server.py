@@ -64,6 +64,27 @@ META["ai_status"] = {
 SESSIONS = {}
 
 
+def fmt_in(val):
+    """Format an integer/number using Indian digit grouping (e.g. 14,48,728 or 10,00,000)."""
+    try:
+        n = int(round(float(val)))
+    except (TypeError, ValueError):
+        return str(val)
+    neg = n < 0
+    s = str(abs(n))
+    if len(s) > 3:
+        last3 = s[-3:]
+        rest = s[:-3]
+        groups = []
+        while len(rest) > 2:
+            groups.insert(0, rest[-2:])
+            rest = rest[:-2]
+        if rest:
+            groups.insert(0, rest)
+        s = ",".join(groups) + "," + last3
+    return ("-" if neg else "") + s
+
+
 def get_session(sid):
     if sid not in SESSIONS:
         SESSIONS[sid] = {
@@ -74,19 +95,20 @@ def get_session(sid):
                 excluded_ids=[],
             ),
             "approval": {"status": "pending", "note": "", "decided_at": None},
+            "exec_memo": None,
             "history": [],
             "ai_cost": {"calls": 0, "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0, "cost_inr": 0.0},
         }
     return SESSIONS[sid]
 
 
-def call_gemini(prompt, system_instruction, response_json=False, sess=None):
+def call_gemini(prompt, system_instruction, response_json=False, sess=None, max_tokens=2048):
     """Call Gemini REST API with zero external libraries. Returns (text, usage_dict) or (None, None)."""
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         return None, None
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={api_key}"
-    gen_cfg = {"temperature": 0.2, "maxOutputTokens": 600}
+    gen_cfg = {"temperature": 0.2, "maxOutputTokens": max_tokens}
     if response_json:
         gen_cfg["responseMimeType"] = "application/json"
     payload = {
@@ -289,9 +311,9 @@ def fast_optimize_plan(brief, limits, toggles=None, excluded_ids=None):
             reasons = []
             if use_ii:
                 pct = (c["exp_v_used"] / max(c["usual_views"], 1.0) - 1.0) * 100
-                reasons.append(f"Predicted {pct:+.0f}% vs usual ({c['usual_views']:,.0f} views)")
+                reasons.append(f"Predicted {pct:+.0f}% vs usual ({fmt_in(c['usual_views'])} views)")
             else:
-                reasons.append(f"Using usual baseline ({c['usual_views']:,.0f} views/post)")
+                reasons.append(f"Using usual baseline ({fmt_in(c['usual_views'])} views/post)")
             if c["matched_brief_topics"]:
                 reasons.append(f"Brief topic fit: {', '.join(c['matched_brief_topics'][:3])}")
             if use_ts and c["rising_topics"]:
@@ -364,12 +386,18 @@ def fast_optimize_plan(brief, limits, toggles=None, excluded_ids=None):
         if budget < min_creators * 5000:
             infeas_reasons.append(f"Minimum possible cost for {min_creators} creators is ₹{min_creators * 5000:,} (at ₹5,000 each).")
 
+    excluded_meta = [
+        {"creator_id": r["creator_id"], "name": r["name"], "band": r["band"]}
+        for r in candidates if r["creator_id"] in excluded_set
+    ]
+
     return {
         "plan_date": CREATOR_POOL.get("plan_date", "2026-08-31"),
         "brief": {**brief, "topics": topics_list, "avoid": avoid_list},
         "limits": {"min_creators": min_creators, "max_mega": max_mega, "max_posts": max_posts, "max_share_pct": max_share_pct},
         "toggles": {"use_ii": use_ii, "use_ts": use_ts, "use_ca": use_ca},
         "excluded_ids": sorted(excluded_set),
+        "excluded_meta": excluded_meta,
         "budget": budget,
         "spent": spent,
         "remaining": budget - spent,
@@ -552,7 +580,10 @@ def apply_ai_action_and_answer(message, sess):
             "\"max_share_pct\": null or float, \"add_topics\": [strings], \"add_avoid\": [strings], "
             "\"exclude_names\": [strings], \"reset_exclusions\": bool, "
             "\"use_ii\": null or bool, \"use_ts\": null or bool, \"use_ca\": null or bool}\n"
-            "Only fill fields the user explicitly asks to change. Leave everything else null/empty/false."
+            "Only fill fields the user EXPLICITLY asks to modify. "
+            "CRITICAL: If the user is only asking a question (e.g. 'Top rising topics', 'Show disagreements', "
+            "'Why not X?', 'Safest creator'), return ALL nulls, empty arrays, and false. "
+            "Never add generic words like 'top', 'rising', 'topic', 'topics', or 'trend' to add_topics."
         )
         act_txt, act_usage = call_gemini(
             f"User message: {message}\nContext: {json.dumps(pre_ctx)}",
@@ -594,9 +625,10 @@ def apply_ai_action_and_answer(message, sess):
                         toggles[tk] = bool(parsed_act[tk])
                         actions.append(f"{tk} → {toggles[tk]}")
                         changed_by_llm = True
+                generic_topic_noise = {"top", "rising", "topic", "topics", "trend", "trends", "trending", "show", "list", "what", "which"}
                 for t_add in (parsed_act.get("add_topics") or []):
                     ts_clean = str(t_add).strip().lower()
-                    if ts_clean and ts_clean not in [x.lower() for x in brief["topics"]]:
+                    if ts_clean and ts_clean not in generic_topic_noise and ts_clean not in [x.lower() for x in brief["topics"]]:
                         brief["topics"] = list(brief["topics"]) + [ts_clean]
                         actions.append(f"added topic '{ts_clean}'")
                         changed_by_llm = True
@@ -652,7 +684,7 @@ def apply_ai_action_and_answer(message, sess):
             "You are Spend It Right, a concise AI marketing advisor. "
             "STRICT RULE: Never invent ANY numbers, creators, or percentages. Use ONLY numbers from the JSON context. "
             "If actions_applied is non-empty, summarize what changed and the new totals clearly. "
-            "Keep answers clear, friendly, and 2-5 sentences."
+            "Always finish your final sentence completely in 2-5 short sentences."
         )
         prompt = f"User message: {message}\n\nGrounded plan data:\n{json.dumps(context)}"
         llm_text, reply_usage = call_gemini(prompt, sys_msg, response_json=False, sess=sess)
@@ -765,22 +797,27 @@ def _yt_get(endpoint, api_key, **params):
 
 
 def _extract_yt_target(raw_input):
-    """Parse any YouTube channel URL, video/shorts URL, @handle, or UC... channel ID."""
+    """Parse any YouTube channel URL, video/shorts URL, @handle, or UC... channel ID.
+    Rejects non-YouTube HTTP(S)/domain URLs instead of falling back to keyword search.
+    """
     s = raw_input.strip()
-    m_ch = re.search(r"youtube\.com/channel/(UC[\w-]{20,})", s)
+    m_ch = re.search(r"youtube\.com/channel/(UC[\w-]{20,})", s, re.I)
     if m_ch:
         return "channel_id", m_ch.group(1)
     if re.fullmatch(r"UC[\w-]{20,}", s):
         return "channel_id", s
-    m_v = re.search(r"(?:v=|youtu\.be/|youtube\.com/shorts/)([\w-]{11})", s)
+    m_v = re.search(r"(?:youtube\.com/.*[?&]v=|youtu\.be/|youtube\.com/shorts/)([\w-]{11})", s, re.I)
     if m_v:
         return "video_id", m_v.group(1)
-    m_h = re.search(r"@([\w.-]+)", s)
+    m_h = re.search(r"(?:^|\s|youtube\.com/)@([\w.-]+)", s, re.I)
     if m_h:
         return "handle", m_h.group(1)
-    m_c = re.search(r"youtube\.com/(?:c|user)/([\w.-]+)", s)
+    m_c = re.search(r"youtube\.com/(?:c|user)/([\w.-]+)", s, re.I)
     if m_c:
         return "query", m_c.group(1)
+    # Reject explicit non-YouTube URLs or bare non-YouTube domains
+    if re.match(r"https?://", s, re.I) or (re.search(r"\.[a-z]{2,}(?:/|$)", s, re.I) and "youtube" not in s.lower() and "youtu.be" not in s.lower()):
+        return "invalid_url", s
     return "query", s
 
 
@@ -807,6 +844,10 @@ def analyze_any_youtube_link(raw_url, sess=None):
     import math
     yt_key = os.environ.get("YT_API_KEY")
     kind, val = _extract_yt_target(raw_url)
+    if kind == "invalid_url":
+        return {
+            "error": "Please enter a valid YouTube channel, @handle, video, or Shorts URL. Non-YouTube links are not supported."
+        }, 400
     target_video_id = val if kind == "video_id" else None
 
     if not yt_key:
@@ -1083,7 +1124,13 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(html)
         elif parsed.path == "/api/plan":
-            self._send_json({"plan": sess["plan"], "approval": sess["approval"], "history": sess["history"], "ai_cost": sess["ai_cost"]}, sid, is_new)
+            self._send_json({
+                "plan": sess["plan"],
+                "approval": sess["approval"],
+                "exec_memo": sess.get("exec_memo"),
+                "history": sess["history"],
+                "ai_cost": sess["ai_cost"],
+            }, sid, is_new)
         elif parsed.path == "/api/meta":
             self._send_json(META, sid, is_new)
         elif parsed.path == "/api/db-history":
@@ -1147,23 +1194,28 @@ class Handler(BaseHTTPRequestHandler):
                 "top_topics": [t["topic"] for t in plan.get("top_rising_topics", [])[:5]],
             }
             llm_txt, usage = call_gemini(
-                f"Write a concise, approval-ready executive memo (4-6 sentences) summarizing this ML-generated creator spending plan, key risks, and why it deserves approval. Never invent any numbers:\n{json.dumps(ctx)}",
-                "You are Spend It Right's AI executive strategist. Cite ONLY numbers from the provided JSON.",
+                f"Write a concise approval memo in ONE short paragraph (4-5 complete sentences, no markdown headers) summarizing this ML-generated creator spending plan, key risks, and why it deserves approval. Never invent any numbers:\n{json.dumps(ctx)}",
+                "You are Spend It Right's AI executive strategist. Cite ONLY numbers from the provided JSON. Finish every sentence completely.",
                 response_json=False,
                 sess=sess,
+                max_tokens=2048,
             )
             if llm_txt:
+                memo_obj = {"memo": llm_txt.strip(), "ai_mode": "gemini", "usage": usage}
+                sess["exec_memo"] = memo_obj
                 store.save_chat(sid, "[AI Executive Memo]", llm_txt.strip(), "gemini", False, usage)
-                self._send_json({"memo": llm_txt.strip(), "ai_mode": "gemini", "usage": usage, "ai_cost": sess["ai_cost"]}, sid, is_new)
+                self._send_json({**memo_obj, "ai_cost": sess["ai_cost"]}, sid, is_new)
             else:
                 fb = (
-                    f"For {plan['brief']['brand']} (plan date {plan['plan_date']}), we allocate ₹{plan['spent']:,} "
-                    f"of ₹{plan['budget']:,} across {len(plan['chosen'])} verified creators for an expected "
-                    f"{plan['totals']['expected_views']:,} views (80% range {plan['totals']['low_views']:,}–{plan['totals']['high_views']:,}, "
+                    f"For {plan['brief']['brand']} (plan date {plan['plan_date']}), we allocate ₹{fmt_in(plan['spent'])} "
+                    f"of ₹{fmt_in(plan['budget'])} across {len(plan['chosen'])} verified creators for an expected "
+                    f"{fmt_in(plan['totals']['expected_views'])} views (80% range {fmt_in(plan['totals']['low_views'])}–{fmt_in(plan['totals']['high_views'])}, "
                     f"₹{plan['totals']['cost_per_1k_expected_views']}/1K expected views). "
                     f"{len(plan.get('disagreements', []))} agent disagreements were settled with safety-first trust weights."
                 )
-                self._send_json({"memo": fb, "ai_mode": "deterministic", "usage": None, "ai_cost": sess["ai_cost"]}, sid, is_new)
+                memo_obj = {"memo": fb, "ai_mode": "deterministic", "usage": None}
+                sess["exec_memo"] = memo_obj
+                self._send_json({**memo_obj, "ai_cost": sess["ai_cost"]}, sid, is_new)
         elif parsed.path == "/api/analyze-url":
             raw_url = str(data.get("url", "")).strip()
             if not raw_url:
@@ -1175,6 +1227,9 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(result, sid, is_new, code=code)
         elif parsed.path == "/api/parse-brief":
             text = str(data.get("text", "")).strip()
+            if not text:
+                self._send_json({"error": "Please enter a campaign brief before parsing with AI."}, sid, is_new, code=400)
+                return
             parsed_brief, mode, usage = parse_brief_with_ai(text, sess["plan"]["brief"], sess)
             self._send_json({"brief": parsed_brief, "mode": mode, "usage": usage, "ai_cost": sess["ai_cost"]}, sid, is_new)
         elif parsed.path == "/api/plan":
@@ -1187,21 +1242,35 @@ class Handler(BaseHTTPRequestHandler):
             if "avoid" in data:
                 brief["avoid"] = [x.strip() for x in (data["avoid"] if isinstance(data["avoid"], list) else str(data["avoid"]).split(",")) if x.strip()]
             try:
-                brief["budget"] = max(5000, int(data.get("budget", brief["budget"])))
-                brief["risk_aversion"] = max(0.0, min(0.5, float(data.get("risk_aversion", brief["risk_aversion"]))))
-                limits = {
-                    "min_creators": max(1, int(data.get("min_creators", sess["plan"]["limits"]["min_creators"]))),
-                    "max_mega": max(0, int(data.get("max_mega", sess["plan"]["limits"]["max_mega"]))),
-                    "max_posts": max(1, int(data.get("max_posts", sess["plan"]["limits"]["max_posts"]))),
-                    "max_share_pct": max(1.0, min(100.0, float(data.get("max_share_pct", sess["plan"]["limits"]["max_share_pct"])))),
-                }
+                raw_budget = int(data.get("budget", brief["budget"]))
+                raw_risk = float(data.get("risk_aversion", brief["risk_aversion"]))
+                raw_min_c = int(data.get("min_creators", sess["plan"]["limits"]["min_creators"]))
+                raw_max_mega = int(data.get("max_mega", sess["plan"]["limits"]["max_mega"]))
+                raw_max_posts = int(data.get("max_posts", sess["plan"]["limits"]["max_posts"]))
+                raw_max_share = float(data.get("max_share_pct", sess["plan"]["limits"]["max_share_pct"]))
             except (TypeError, ValueError):
                 self._send_json({"error": "Invalid numeric input for budget or limits."}, sid, is_new, code=400)
                 return
 
+            if raw_budget < 5000:
+                self._send_json({"error": "Budget must be at least ₹5,000."}, sid, is_new, code=400)
+                return
+            if raw_min_c < 1 or raw_max_mega < 0 or raw_max_posts < 1 or raw_max_share <= 0 or raw_max_share > 100:
+                self._send_json({"error": "Limits must be positive (min creators ≥ 1, max 10L+ ≥ 0, max posts ≥ 1, max share 1–100%)."}, sid, is_new, code=400)
+                return
+
+            brief["budget"] = raw_budget
+            brief["risk_aversion"] = max(0.0, min(0.5, raw_risk))
+            limits = {
+                "min_creators": raw_min_c,
+                "max_mega": raw_max_mega,
+                "max_posts": raw_max_posts,
+                "max_share_pct": raw_max_share,
+            }
             toggles = data.get("toggles", sess["plan"]["toggles"])
             excluded_ids = data.get("excluded_ids", sess["plan"].get("excluded_ids", []))
             sess["plan"] = fast_optimize_plan(brief, limits, toggles, excluded_ids)
+            sess["exec_memo"] = None
             sess["last_plan_id"] = store.save_plan(sid, sess["plan"])
             sess["approval"] = {"status": "pending", "note": "", "decided_at": None}
             self._send_json({"plan": sess["plan"], "approval": sess["approval"], "history": sess["history"], "ai_cost": sess["ai_cost"]}, sid, is_new)

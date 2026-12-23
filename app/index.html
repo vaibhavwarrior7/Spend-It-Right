@@ -44,7 +44,7 @@
     .font-mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
     .card { background: #FFFFFF; border: 1px solid #C1C8C4; border-radius: 12px; }
     .card-soft { background: #F4F4F2; border: 1px solid #C1C8C4; border-radius: 10px; }
-    .nav-btn { padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; color: #414846; transition: all .15s; white-space: nowrap; }
+    .nav-btn { padding: 7px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 500; color: #414846; transition: all .15s; white-space: nowrap; flex-shrink: 0; }
     .nav-btn:hover { background: #EEEEEC; color: #03251E; }
     .nav-btn.active { background: #03251E; color: #FFFFFF; font-weight: 600; }
     .tab-pill { padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; color: #414846; cursor: pointer; border: 1px solid transparent; }
@@ -76,15 +76,15 @@
 <body class="min-h-screen">
   <!-- TOP NAVIGATION -->
   <header class="bg-white border-b border-outline-variant sticky top-0 z-30">
-    <div class="max-w-[1240px] mx-auto px-5 h-16 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-3 min-w-0">
-        <button onclick="switchTab('plan')" class="flex items-center gap-2 font-display font-bold text-2xl text-primary tracking-tight">
-          <span class="w-7 h-7 rounded bg-primary text-white inline-flex items-center justify-center text-sm font-mono">₹</span>
+    <div class="max-w-[1320px] mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button onclick="switchTab('plan')" class="flex items-center gap-2 font-display font-bold text-2xl text-primary tracking-tight whitespace-nowrap shrink-0">
+          <span class="w-7 h-7 rounded bg-primary text-white inline-flex items-center justify-center text-sm font-mono shrink-0">₹</span>
           Spend It Right
         </button>
-        <span id="aiBadge" class="badge badge-ok hidden sm:inline-flex">● LIVE AI</span>
+        <span id="aiBadge" class="badge badge-ok hidden md:inline-flex whitespace-nowrap shrink-0">● LIVE AI</span>
       </div>
-      <nav class="flex items-center gap-1 overflow-x-auto">
+      <nav class="flex items-center gap-0.5 shrink-0 flex-nowrap">
         <button class="nav-btn" data-tab="new" onclick="switchTab('new')">New plan</button>
         <button class="nav-btn active" data-tab="plan" onclick="switchTab('plan')">Plan</button>
         <button class="nav-btn" data-tab="analyze" onclick="switchTab('analyze')">Analyze link</button>
@@ -104,8 +104,9 @@
           <h1 class="font-display font-bold text-[42px] leading-[1.05] text-primary">New spending plan</h1>
           <p class="text-muted text-sm mt-1">Describe your campaign in plain language, confirm your budget and creator limits, and generate a spending plan you can question and approve.</p>
         </div>
-        <button class="btn-outline" onclick="selectSampleBrief('headset')">Reset default</button>
+        <button class="btn-outline" onclick="resetDefaultPlan()">Reset default</button>
       </div>
+      <div id="newPlanError" class="hidden card p-3.5 mb-5 bg-danger-bg border-danger text-xs text-danger font-medium"></div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Left column -->
@@ -232,6 +233,12 @@
 
       <!-- Limit warning banner (shown only if any hard limit is violated) -->
       <div id="limitWarnBanner" class="hidden card p-4 mb-5 bg-danger-bg border-danger text-sm text-danger font-medium"></div>
+
+      <!-- Excluded creators restore bar (shown only when creators are excluded) -->
+      <div id="excludedBar" class="hidden card p-3.5 mb-5 flex flex-wrap items-center justify-between gap-3 bg-warning-bg/50 border-warning/40">
+        <div class="flex flex-wrap items-center gap-2 text-xs" id="excludedChips"></div>
+        <button class="btn-outline text-[11px] py-1 px-2.5 whitespace-nowrap" onclick="restoreAllExcluded()">Restore all</button>
+      </div>
 
       <!-- 5 KPI cards -->
       <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6" id="kpiRow"></div>
@@ -383,7 +390,7 @@
           <div class="card-soft p-4 text-xs text-muted">
             <div class="flex items-center justify-between gap-2 mb-2">
               <strong class="text-ink">AI Executive Approval Memo</strong>
-              <button class="btn-outline text-[11px] py-1 px-2.5" onclick="generateExecMemoAI()">✦ Generate AI memo</button>
+              <button id="execMemoBtn" class="btn-outline text-[11px] py-1 px-2.5" onclick="generateExecMemoAI()">✦ Generate AI memo</button>
             </div>
             <div id="execMemoBox" class="text-ink leading-relaxed mb-2">Click "Generate AI memo" to produce a grounded summary citing only real ML model outputs.</div>
             <div class="text-[11px] text-muted border-t border-outline-variant/60 pt-2"><strong class="text-ink">Important note:</strong> Past posts suggest what may work; they do not prove what will happen. Expected views are shown as a low-to-high 80% range.</div>
@@ -442,7 +449,79 @@
       return String(n);
     };
 
-    let STATE = { plan: null, approval: { status: 'pending' }, history: [], ai_cost: null, meta: null, selectedIdx: 0 };
+    let STATE = { plan: null, approval: { status: 'pending' }, exec_memo: null, history: [], ai_cost: null, meta: null, selectedIdx: 0 };
+    let _initStarted = false;
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderMd(str) {
+      let s = escapeHtml(str);
+      s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      s = s.replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+      s = s.replace(/`([^`]+)`/g, '<code class="font-mono text-[0.92em] bg-bg px-1 rounded">$1</code>');
+      s = s.replace(/\n/g, '<br>');
+      return s;
+    }
+
+    function syncFormFromPlan() {
+      const p = STATE.plan;
+      if (!p) return;
+      document.getElementById('inBrand').value = p.brief.brand || '';
+      document.getElementById('inGoal').value = p.brief.goal || '';
+      document.getElementById('inAudience').value = p.brief.audience || '';
+      document.getElementById('inTopics').value = Array.isArray(p.brief.topics) ? p.brief.topics.join(', ') : (p.brief.topics || '');
+      document.getElementById('inAvoid').value = Array.isArray(p.brief.avoid) ? p.brief.avoid.join(', ') : (p.brief.avoid || '');
+      document.getElementById('inBudget').value = p.budget;
+      document.getElementById('inMinC').value = p.limits.min_creators;
+      document.getElementById('inMaxMega').value = p.limits.max_mega;
+      document.getElementById('inMaxPosts').value = p.limits.max_posts;
+      document.getElementById('inMaxShare').value = p.limits.max_share_pct;
+      const ra = Number(p.brief.risk_aversion);
+      document.getElementById('inRisk').value = ra <= 0.1 ? '0.05' : (ra >= 0.22 ? '0.28' : '0.15');
+      updateBudgetFmt();
+    }
+
+    async function resetDefaultPlan() {
+      selectSampleBrief('headset');
+      document.getElementById('inBudget').value = 1000000;
+      document.getElementById('inMinC').value = 4;
+      document.getElementById('inMaxMega').value = 2;
+      document.getElementById('inMaxPosts').value = 3;
+      document.getElementById('inMaxShare').value = 35;
+      document.getElementById('inRisk').value = '0.15';
+      document.getElementById('newPlanError').classList.add('hidden');
+      document.getElementById('parseStatus').classList.add('hidden');
+      updateBudgetFmt();
+      const res = await fetch('/api/plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          brand: 'Budget gaming headset',
+          goal: 'Launch awareness',
+          audience: 'Students',
+          topics: SAMPLES.headset.topics,
+          avoid: SAMPLES.headset.avoid,
+          budget: 1000000,
+          risk_aversion: 0.15,
+          min_creators: 4,
+          max_mega: 2,
+          max_posts: 3,
+          max_share_pct: 35,
+          toggles: { use_ii: true, use_ts: true, use_ca: true },
+          excluded_ids: [],
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        STATE.plan = data.plan;
+        STATE.approval = data.approval;
+        STATE.exec_memo = null;
+        STATE.selectedIdx = 0;
+        renderAll();
+      }
+    }
 
     const SAMPLES = {
       headset: {
@@ -493,7 +572,14 @@
 
     function updateBudgetFmt() {
       const val = Number(document.getElementById('inBudget').value || 0);
-      document.getElementById('budgetFormatted').textContent = `Formatted: ₹${fmt(val)}${val === 1000000 ? ' (default)' : ''}`;
+      const el = document.getElementById('budgetFormatted');
+      if (val < 5000) {
+        el.textContent = '⚠ Budget must be at least ₹5,000';
+        el.className = 'text-xs text-danger font-medium mb-4';
+      } else {
+        el.textContent = `Formatted: ₹${fmt(val)}${val === 1000000 ? ' (default)' : ''}`;
+        el.className = 'text-xs text-muted mb-4';
+      }
     }
     document.getElementById('inBudget').addEventListener('input', updateBudgetFmt);
 
@@ -579,6 +665,24 @@
         warnEl.textContent = `⚠ Limit check failed: ${badLimits.join(' · ')}.${extra ? ' ' + extra : ''}`;
       } else {
         warnEl.classList.add('hidden');
+      }
+
+      const exMeta = p.excluded_meta || [];
+      const exBar = document.getElementById('excludedBar');
+      if (exMeta.length) {
+        exBar.classList.remove('hidden');
+        document.getElementById('excludedChips').innerHTML =
+          `<span class="font-mono uppercase text-[11px] text-warning font-semibold">Excluded (${exMeta.length}):</span>` +
+          exMeta.map(x => `<span class="badge badge-warn gap-1.5">${escapeHtml(x.name)} <button class="underline font-sans font-semibold ml-1" onclick="restoreExcluded('${x.creator_id}')">Restore</button></span>`).join('');
+      } else {
+        exBar.classList.add('hidden');
+      }
+
+      const mBox = document.getElementById('execMemoBox');
+      if (mBox && STATE.exec_memo) {
+        const em = STATE.exec_memo;
+        const tag = em.ai_mode === 'gemini' && em.usage ? `<div class="font-mono text-[10px] text-muted mt-1.5">✦ Gemini (${em.usage.tokens_in + em.usage.tokens_out} tokens · ₹${em.usage.cost_inr})</div>` : '';
+        mBox.innerHTML = `<div>${renderMd(em.memo)}</div>${tag}`;
       }
 
       const spentPct = ((p.spent / Math.max(p.budget, 1)) * 100).toFixed(1);
@@ -835,25 +939,36 @@
       const res = await fetch('/api/explain-disagreements', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       const d = await res.json();
       const tag = d.ai_mode === 'gemini' && d.usage ? ` <span class="font-mono text-[10px] text-muted">(Gemini · ${d.usage.tokens_in + d.usage.tokens_out} tokens · ₹${d.usage.cost_inr})</span>` : '';
-      box.innerHTML = `<strong>AI Arbitration:</strong> ${d.explanation}${tag}`;
+      box.innerHTML = `<strong>AI Arbitration:</strong> ${renderMd(d.explanation)}${tag}`;
       if (d.ai_cost) STATE.ai_cost = d.ai_cost;
     }
 
     async function generateExecMemoAI() {
+      const btn = document.getElementById('execMemoBtn');
       const box = document.getElementById('execMemoBox');
+      if (btn && btn.disabled) return;
+      if (btn) btn.disabled = true;
       box.textContent = 'Generating grounded executive memo…';
-      const res = await fetch('/api/executive-summary', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-      const d = await res.json();
-      const tag = d.ai_mode === 'gemini' && d.usage ? `<div class="font-mono text-[10px] text-muted mt-1.5">✦ Gemini (${d.usage.tokens_in + d.usage.tokens_out} tokens · ₹${d.usage.cost_inr})</div>` : '';
-      box.innerHTML = `<div>${d.memo}</div>${tag}`;
-      if (d.ai_cost) STATE.ai_cost = d.ai_cost;
+      try {
+        const res = await fetch('/api/executive-summary', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const d = await res.json();
+        STATE.exec_memo = { memo: d.memo, ai_mode: d.ai_mode, usage: d.usage };
+        const tag = d.ai_mode === 'gemini' && d.usage ? `<div class="font-mono text-[10px] text-muted mt-1.5">✦ Gemini (${d.usage.tokens_in + d.usage.tokens_out} tokens · ₹${d.usage.cost_inr})</div>` : '';
+        box.innerHTML = `<div>${renderMd(d.memo)}</div>${tag}`;
+        if (d.ai_cost) STATE.ai_cost = d.ai_cost;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     async function loadInitial() {
+      if (_initStarted) return;
+      _initStarted = true;
       const [pRes, mRes] = await Promise.all([fetch('/api/plan'), fetch('/api/meta')]);
       const pData = await pRes.json();
       STATE.plan = pData.plan;
       STATE.approval = pData.approval;
+      STATE.exec_memo = pData.exec_memo || null;
       STATE.history = pData.history || [];
       STATE.ai_cost = pData.ai_cost || null;
       STATE.meta = await mRes.json();
@@ -861,36 +976,85 @@
       const badge = document.getElementById('aiBadge');
       if (badge) {
         badge.textContent = ai.llm_enabled ? `● AI: ${ai.model}` : '● AI: Deterministic (+ GEMINI_API_KEY)';
-        badge.className = ai.llm_enabled ? 'badge badge-ok hidden sm:inline-flex' : 'badge badge-warn hidden sm:inline-flex';
+        badge.className = ai.llm_enabled ? 'badge badge-ok hidden md:inline-flex whitespace-nowrap shrink-0' : 'badge badge-warn hidden md:inline-flex whitespace-nowrap shrink-0';
       }
       renderAll();
       renderMeta();
       renderHistory();
+      syncFormFromPlan();
     }
 
     async function parseBriefAI() {
+      const txt = document.getElementById('briefText').value.trim();
       const st = document.getElementById('parseStatus');
       st.classList.remove('hidden');
-      st.textContent = 'Reading brief…';
-      const res = await fetch('/api/parse-brief', {
+      if (!txt) {
+        st.className = 'text-[11px] font-mono text-danger mb-3';
+        st.textContent = '⚠ Please enter a campaign brief first before parsing.';
+        return;
+      }
+      st.className = 'text-[11px] font-mono text-muted mb-3';
+      st.textContent = '✦ Reading brief with AI…';
+      try {
+        const res = await fetch('/api/parse-brief', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: txt })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          st.className = 'text-[11px] font-mono text-danger mb-3';
+          st.textContent = data.error || 'Could not parse brief.';
+          return;
+        }
+        const b = data.brief;
+        if (b.brand) document.getElementById('inBrand').value = b.brand;
+        if (b.goal) document.getElementById('inGoal').value = b.goal;
+        if (b.audience) document.getElementById('inAudience').value = b.audience;
+        if (b.topics) document.getElementById('inTopics').value = Array.isArray(b.topics) ? b.topics.join(', ') : b.topics;
+        if (b.avoid) document.getElementById('inAvoid').value = Array.isArray(b.avoid) ? b.avoid.join(', ') : b.avoid;
+        if (b.budget) { document.getElementById('inBudget').value = b.budget; updateBudgetFmt(); }
+        if (b.risk_aversion !== undefined) {
+          document.getElementById('inRisk').value = b.risk_aversion <= 0.1 ? '0.05' : (b.risk_aversion >= 0.22 ? '0.28' : '0.15');
+        }
+        if (data.ai_cost) STATE.ai_cost = data.ai_cost;
+        st.className = data.mode === 'gemini' ? 'text-[11px] font-mono text-success mb-3' : 'text-[11px] font-mono text-muted mb-3';
+        st.textContent = data.mode === 'gemini'
+          ? `✦ Parsed via Gemini (${data.usage.tokens_in + data.usage.tokens_out} tokens · ₹${data.usage.cost_inr})`
+          : 'Parsed via fallback mode (Gemini unavailable — check server logs).';
+      } catch (e) {
+        st.className = 'text-[11px] font-mono text-danger mb-3';
+        st.textContent = 'Network error while parsing brief.';
+      }
+    }
+
+    async function restoreExcluded(cid) {
+      const p = STATE.plan;
+      const excluded = (p.excluded_ids || []).filter(id => id !== cid);
+      const res = await fetch('/api/plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: document.getElementById('briefText').value })
+        body: JSON.stringify({ ...p.limits, toggles: p.toggles, budget: p.budget, risk_aversion: p.brief.risk_aversion, excluded_ids: excluded })
       });
       const data = await res.json();
-      const b = data.brief;
-      if (b.brand) document.getElementById('inBrand').value = b.brand;
-      if (b.goal) document.getElementById('inGoal').value = b.goal;
-      if (b.audience) document.getElementById('inAudience').value = b.audience;
-      if (b.topics) document.getElementById('inTopics').value = Array.isArray(b.topics) ? b.topics.join(', ') : b.topics;
-      if (b.avoid) document.getElementById('inAvoid').value = Array.isArray(b.avoid) ? b.avoid.join(', ') : b.avoid;
-      if (b.budget) { document.getElementById('inBudget').value = b.budget; updateBudgetFmt(); }
-      if (b.risk_aversion !== undefined) {
-        document.getElementById('inRisk').value = b.risk_aversion <= 0.1 ? '0.05' : (b.risk_aversion >= 0.22 ? '0.28' : '0.15');
-      }
-      st.textContent = data.mode === 'gemini'
-        ? `Parsed via Gemini (${data.usage.tokens_in + data.usage.tokens_out} tokens · ₹${data.usage.cost_inr})`
-        : 'Parsed via deterministic mode (set GEMINI_API_KEY on server for live LLM parsing).';
+      STATE.plan = data.plan;
+      STATE.approval = data.approval;
+      STATE.exec_memo = null;
+      renderAll();
+    }
+
+    async function restoreAllExcluded() {
+      const p = STATE.plan;
+      const res = await fetch('/api/plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...p.limits, toggles: p.toggles, budget: p.budget, risk_aversion: p.brief.risk_aversion, excluded_ids: [] })
+      });
+      const data = await res.json();
+      STATE.plan = data.plan;
+      STATE.approval = data.approval;
+      STATE.exec_memo = null;
+      renderAll();
     }
 
     async function toggleAgents() {
@@ -965,7 +1129,7 @@
                   <div class="font-mono font-bold text-3xl text-primary mt-1">${fmt(pr.expected_views)} views</div>
                   <div class="text-xs font-mono text-muted mt-1">80% range: ${fmt(pr.low_views)} – ${fmt(pr.high_views)} views (${pr.change_vs_usual_pct >= 0 ? '+' : ''}${pr.change_vs_usual_pct}% vs usual)</div>
                 </div>
-                <p class="text-xs text-muted mt-4 leading-relaxed">${d.ai_summary || ''}</p>
+                <p class="text-xs text-muted mt-4 leading-relaxed">${renderMd(d.ai_summary || '')}</p>
               </div>
             </div>
             <div class="lg:col-span-7 space-y-4">
@@ -1000,6 +1164,25 @@
     }
 
     async function generateNewPlan() {
+      const errBox = document.getElementById('newPlanError');
+      errBox.classList.add('hidden');
+      const budget = Number(document.getElementById('inBudget').value);
+      const minC = Number(document.getElementById('inMinC').value);
+      const maxMega = Number(document.getElementById('inMaxMega').value);
+      const maxPosts = Number(document.getElementById('inMaxPosts').value);
+      const maxShare = Number(document.getElementById('inMaxShare').value);
+      const errs = [];
+      if (!Number.isFinite(budget) || budget < 5000) errs.push('Budget must be at least ₹5,000.');
+      if (!Number.isFinite(minC) || minC < 1) errs.push('Minimum creators must be at least 1.');
+      if (!Number.isFinite(maxMega) || maxMega < 0) errs.push('Max 10L+ creators cannot be negative.');
+      if (!Number.isFinite(maxPosts) || maxPosts < 1) errs.push('Max posts per creator must be at least 1.');
+      if (!Number.isFinite(maxShare) || maxShare <= 0 || maxShare > 100) errs.push('Max % budget per creator must be between 1 and 100.');
+      if (errs.length) {
+        errBox.textContent = '⚠ ' + errs.join(' ');
+        errBox.classList.remove('hidden');
+        return;
+      }
+
       const btn = document.getElementById('genBtn');
       btn.disabled = true;
       btn.textContent = 'Running 3 trained agents…';
@@ -1013,17 +1196,23 @@
             audience: document.getElementById('inAudience').value,
             topics: document.getElementById('inTopics').value,
             avoid: document.getElementById('inAvoid').value,
-            budget: Number(document.getElementById('inBudget').value),
+            budget,
             risk_aversion: Number(document.getElementById('inRisk').value),
-            min_creators: Number(document.getElementById('inMinC').value),
-            max_mega: Number(document.getElementById('inMaxMega').value),
-            max_posts: Number(document.getElementById('inMaxPosts').value),
-            max_share_pct: Number(document.getElementById('inMaxShare').value),
+            min_creators: minC,
+            max_mega: maxMega,
+            max_posts: maxPosts,
+            max_share_pct: maxShare,
           })
         });
         const data = await res.json();
+        if (!res.ok) {
+          errBox.textContent = '⚠ ' + (data.error || 'Could not generate plan.');
+          errBox.classList.remove('hidden');
+          return;
+        }
         STATE.plan = data.plan;
         STATE.approval = data.approval;
+        STATE.exec_memo = null;
         STATE.selectedIdx = 0;
         renderAll();
         switchTab('plan');
@@ -1038,7 +1227,7 @@
       const msg = inp.value.trim();
       if (!msg) return;
       const log = document.getElementById('askLog');
-      log.innerHTML += `<div class="ml-auto bg-primary text-white rounded-lg px-3.5 py-2.5 text-sm max-w-[80%]">${msg}</div>`;
+      log.innerHTML += `<div class="ml-auto bg-primary text-white rounded-lg px-3.5 py-2.5 text-sm max-w-[80%]">${escapeHtml(msg)}</div>`;
       inp.value = '';
       const res = await fetch('/api/ask', {
         method: 'POST',
@@ -1049,12 +1238,14 @@
       const metaTag = data.ai_mode === 'gemini' && data.usage
         ? `<div class="text-[10px] font-mono text-muted mt-1.5">✦ Gemini (${data.usage.tokens_in + data.usage.tokens_out} tokens · ₹${data.usage.cost_inr})${data.updated ? ' · Plan updated' : ''}</div>`
         : `<div class="text-[10px] font-mono text-muted mt-1.5">Mode: ${data.ai_mode || 'deterministic'}${data.updated ? ' · Plan updated' : ''}</div>`;
-      log.innerHTML += `<div class="card-soft px-3.5 py-2.5 text-sm max-w-[92%]"><div>${data.answer}</div>${metaTag}</div>`;
+      log.innerHTML += `<div class="card-soft px-3.5 py-2.5 text-sm max-w-[92%]"><div>${renderMd(data.answer)}</div>${metaTag}</div>`;
       log.scrollTop = log.scrollHeight;
       if (data.ai_cost) STATE.ai_cost = data.ai_cost;
       if (data.updated) {
         STATE.plan = data.plan;
         STATE.approval = data.approval;
+        STATE.exec_memo = null;
+        syncFormFromPlan();
       }
       renderAll();
     }

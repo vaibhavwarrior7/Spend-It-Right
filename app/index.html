@@ -314,7 +314,11 @@
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div class="lg:col-span-7 card p-5">
-          <h2 class="font-bold text-lg mb-3">Disagreements settled in this plan</h2>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="font-bold text-lg">Disagreements settled in this plan</h2>
+            <button class="btn-outline text-xs py-1 px-2.5" onclick="explainDisagreementsAI()">✦ AI explain arbitration</button>
+          </div>
+          <div id="aiDisagreementMemo" class="hidden card-soft p-3.5 text-xs mb-3 border-l-4 border-l-primary"></div>
           <div id="agentDisagreements" class="space-y-3"></div>
         </div>
         <div class="lg:col-span-5 card p-5">
@@ -377,7 +381,12 @@
           </div>
 
           <div class="card-soft p-4 text-xs text-muted">
-            <strong class="text-ink">Important note:</strong> Past posts suggest what may work; they do not prove what will happen. Expected views are shown as a low-to-high 80% range so you can see the uncertainty before committing budget.
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <strong class="text-ink">AI Executive Approval Memo</strong>
+              <button class="btn-outline text-[11px] py-1 px-2.5" onclick="generateExecMemoAI()">✦ Generate AI memo</button>
+            </div>
+            <div id="execMemoBox" class="text-ink leading-relaxed mb-2">Click "Generate AI memo" to produce a grounded summary citing only real ML model outputs.</div>
+            <div class="text-[11px] text-muted border-t border-outline-variant/60 pt-2"><strong class="text-ink">Important note:</strong> Past posts suggest what may work; they do not prove what will happen. Expected views are shown as a low-to-high 80% range.</div>
           </div>
         </div>
 
@@ -680,6 +689,8 @@
           <div class="flex justify-between"><span class="text-muted font-sans">Cost / 1K views</span><span>₹${fmt(p.totals.cost_per_1k_expected_views)}</span></div>
           <div class="flex justify-between"><span class="text-muted font-sans">Risk aversion (λ)</span><span>${p.brief.risk_aversion.toFixed(2)}</span></div>
           <div class="flex justify-between"><span class="text-muted font-sans">Disagreements</span><span>${p.disagreements.length}</span></div>
+          ${STATE.ai_cost ? `<div class="border-t border-outline-variant/60 pt-2 mt-2 flex justify-between"><span class="text-muted font-sans">AI calls</span><span>${STATE.ai_cost.calls}</span></div>
+          <div class="flex justify-between"><span class="text-muted font-sans">AI cost (session)</span><span>₹${Number(STATE.ai_cost.cost_inr || 0).toFixed(4)}</span></div>` : ''}
         </div>
       `;
 
@@ -815,6 +826,27 @@
             <div class="text-[10px] text-muted">${x.decided_at}${x.note ? ' — ' + x.note : ''}</div>
           </div>`).join('')
         : 'No decisions recorded yet in this session.';
+    }
+
+    async function explainDisagreementsAI() {
+      const box = document.getElementById('aiDisagreementMemo');
+      box.classList.remove('hidden');
+      box.textContent = 'Running Gemini arbitration across agent disagreements…';
+      const res = await fetch('/api/explain-disagreements', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const d = await res.json();
+      const tag = d.ai_mode === 'gemini' && d.usage ? ` <span class="font-mono text-[10px] text-muted">(Gemini · ${d.usage.tokens_in + d.usage.tokens_out} tokens · ₹${d.usage.cost_inr})</span>` : '';
+      box.innerHTML = `<strong>AI Arbitration:</strong> ${d.explanation}${tag}`;
+      if (d.ai_cost) STATE.ai_cost = d.ai_cost;
+    }
+
+    async function generateExecMemoAI() {
+      const box = document.getElementById('execMemoBox');
+      box.textContent = 'Generating grounded executive memo…';
+      const res = await fetch('/api/executive-summary', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const d = await res.json();
+      const tag = d.ai_mode === 'gemini' && d.usage ? `<div class="font-mono text-[10px] text-muted mt-1.5">✦ Gemini (${d.usage.tokens_in + d.usage.tokens_out} tokens · ₹${d.usage.cost_inr})</div>` : '';
+      box.innerHTML = `<div>${d.memo}</div>${tag}`;
+      if (d.ai_cost) STATE.ai_cost = d.ai_cost;
     }
 
     async function loadInitial() {
@@ -1014,13 +1046,17 @@
         body: JSON.stringify({ message: msg })
       });
       const data = await res.json();
-      log.innerHTML += `<div class="card-soft px-3.5 py-2.5 text-sm max-w-[92%]">${data.answer}</div>`;
+      const metaTag = data.ai_mode === 'gemini' && data.usage
+        ? `<div class="text-[10px] font-mono text-muted mt-1.5">✦ Gemini (${data.usage.tokens_in + data.usage.tokens_out} tokens · ₹${data.usage.cost_inr})${data.updated ? ' · Plan updated' : ''}</div>`
+        : `<div class="text-[10px] font-mono text-muted mt-1.5">Mode: ${data.ai_mode || 'deterministic'}${data.updated ? ' · Plan updated' : ''}</div>`;
+      log.innerHTML += `<div class="card-soft px-3.5 py-2.5 text-sm max-w-[92%]"><div>${data.answer}</div>${metaTag}</div>`;
       log.scrollTop = log.scrollHeight;
+      if (data.ai_cost) STATE.ai_cost = data.ai_cost;
       if (data.updated) {
         STATE.plan = data.plan;
         STATE.approval = data.approval;
-        renderAll();
       }
+      renderAll();
     }
 
     async function submitDecision(status) {

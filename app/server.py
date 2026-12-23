@@ -522,10 +522,103 @@ def apply_ai_action_and_answer(message, sess):
         sess["plan"] = plan
         sess["approval"] = {"status": "pending", "note": "", "decided_at": None}
 
-    # 2. If Gemini API key is set, let Gemini write the grounded conversational answer!
+    # 2. If Gemini API key is set, let Gemini ALSO understand arbitrary natural-language plan edits
+    # (structured JSON actions) and reply grounded strictly in real optimizer numbers!
     usage = None
     ai_mode = "deterministic"
     if os.environ.get("GEMINI_API_KEY"):
+        pre_ctx = {
+            "current_budget": brief["budget"],
+            "current_risk_aversion": brief["risk_aversion"],
+            "current_limits": limits,
+            "current_toggles": toggles,
+            "current_topics": brief.get("topics", []),
+            "current_avoid": brief.get("avoid", []),
+            "chosen_names": [c["name"] for c in plan["chosen"]],
+            "rejected_names": [r["name"] for r in plan["rejected"][:15]],
+        }
+        action_sys = (
+            "You are Spend It Right's command planner. Read the user's message and return ONLY valid JSON:\n"
+            "{\"budget\": null or int, \"risk_aversion\": null or float(0.05/0.15/0.28), "
+            "\"min_creators\": null or int, \"max_mega\": null or int, \"max_posts\": null or int, "
+            "\"max_share_pct\": null or float, \"add_topics\": [strings], \"add_avoid\": [strings], "
+            "\"exclude_names\": [strings], \"reset_exclusions\": bool, "
+            "\"use_ii\": null or bool, \"use_ts\": null or bool, \"use_ca\": null or bool}\n"
+            "Only fill fields the user explicitly asks to change. Leave everything else null/empty/false."
+        )
+        act_txt, act_usage = call_gemini(
+            f"User message: {message}\nContext: {json.dumps(pre_ctx)}",
+            action_sys,
+            response_json=True,
+            sess=sess,
+        )
+        if act_txt:
+            try:
+                parsed_act = json.loads(act_txt)
+                changed_by_llm = False
+                if parsed_act.get("budget") is not None:
+                    b_val = max(5000, int(parsed_act["budget"]))
+                    if b_val != brief["budget"]:
+                        actions.append(f"budget ₹{brief['budget']:,} → ₹{b_val:,}")
+                        brief["budget"] = b_val
+                        changed_by_llm = True
+                if parsed_act.get("risk_aversion") is not None:
+                    r_val = max(0.0, min(0.5, float(parsed_act["risk_aversion"])))
+                    if abs(r_val - brief["risk_aversion"]) > 1e-4:
+                        actions.append(f"risk aversion {brief['risk_aversion']:.2f} → {r_val:.2f}")
+                        brief["risk_aversion"] = r_val
+                        changed_by_llm = True
+                for lk, lo, hi in (("min_creators", 1, 50), ("max_mega", 0, 20), ("max_posts", 1, 10)):
+                    if parsed_act.get(lk) is not None:
+                        lv = max(lo, min(hi, int(parsed_act[lk])))
+                        if lv != limits[lk]:
+                            actions.append(f"{lk} → {lv}")
+                            limits[lk] = lv
+                            changed_by_llm = True
+                if parsed_act.get("max_share_pct") is not None:
+                    sv = max(1.0, min(100.0, float(parsed_act["max_share_pct"])))
+                    if abs(sv - limits["max_share_pct"]) > 1e-3:
+                        actions.append(f"max share % → {sv:.0f}%")
+                        limits["max_share_pct"] = sv
+                        changed_by_llm = True
+                for tk in ("use_ii", "use_ts", "use_ca"):
+                    if parsed_act.get(tk) is not None and bool(parsed_act[tk]) != toggles[tk]:
+                        toggles[tk] = bool(parsed_act[tk])
+                        actions.append(f"{tk} → {toggles[tk]}")
+                        changed_by_llm = True
+                for t_add in (parsed_act.get("add_topics") or []):
+                    ts_clean = str(t_add).strip().lower()
+                    if ts_clean and ts_clean not in [x.lower() for x in brief["topics"]]:
+                        brief["topics"] = list(brief["topics"]) + [ts_clean]
+                        actions.append(f"added topic '{ts_clean}'")
+                        changed_by_llm = True
+                for a_add in (parsed_act.get("add_avoid") or []):
+                    as_clean = str(a_add).strip().lower()
+                    if as_clean and as_clean not in [x.lower() for x in brief["avoid"]]:
+                        brief["avoid"] = list(brief["avoid"]) + [as_clean]
+                        actions.append(f"added avoid '{as_clean}'")
+                        changed_by_llm = True
+                if parsed_act.get("reset_exclusions") and excluded:
+                    excluded = []
+                    actions.append("cleared exclusions")
+                    changed_by_llm = True
+                for ex_name in (parsed_act.get("exclude_names") or []):
+                    el = str(ex_name).strip().lower()
+                    if not el:
+                        continue
+                    for c in plan["chosen"]:
+                        if el in c["name"].lower() and c["creator_id"] not in excluded:
+                            excluded.append(c["creator_id"])
+                            actions.append(f"excluded {c['name']}")
+                            changed_by_llm = True
+                if changed_by_llm:
+                    did_update = True
+                    plan = fast_optimize_plan(brief, limits, toggles, excluded)
+                    sess["plan"] = plan
+                    sess["approval"] = {"status": "pending", "note": "", "decided_at": None}
+            except Exception:
+                pass
+
         context = {
             "actions_applied": actions,
             "plan_date": plan["plan_date"],
@@ -534,26 +627,39 @@ def apply_ai_action_and_answer(message, sess):
             "remaining": plan["remaining"],
             "limits": plan["limits"],
             "limits_check": plan["limits_check"],
+            "toggles": plan["toggles"],
             "totals": plan["totals"],
+            "infeasibility_reasons": plan.get("infeasibility_reasons", []),
             "chosen": [
                 {"name": c["name"], "band": c["band"], "posts": c["posts"], "cost": c["total_cost"],
                  "expected_views": c["expected_views"], "low": c["low_views"], "high": c["high_views"],
                  "risk": c["risk_tier"], "reasons": c["reasons"]}
                 for c in plan["chosen"]
             ],
-            "top_rejected": plan["rejected"][:10],
+            "top_rejected": plan["rejected"][:12],
             "disagreements": plan["disagreements"][:5],
             "rising_topics": plan["top_rising_topics"][:6],
         }
         sys_msg = (
             "You are Spend It Right, a concise AI marketing advisor. "
             "STRICT RULE: Never invent ANY numbers, creators, or percentages. Use ONLY numbers from the JSON context. "
+            "If actions_applied is non-empty, summarize what changed and the new totals clearly. "
             "Keep answers clear, friendly, and 2-5 sentences."
         )
         prompt = f"User message: {message}\n\nGrounded plan data:\n{json.dumps(context)}"
-        llm_text, usage = call_gemini(prompt, sys_msg, response_json=False, sess=sess)
+        llm_text, reply_usage = call_gemini(prompt, sys_msg, response_json=False, sess=sess)
         if llm_text:
             ai_mode = "gemini"
+            if act_usage and reply_usage:
+                usage = {
+                    "model": GEMINI_MODEL,
+                    "tokens_in": act_usage["tokens_in"] + reply_usage["tokens_in"],
+                    "tokens_out": act_usage["tokens_out"] + reply_usage["tokens_out"],
+                    "cost_usd": round(act_usage["cost_usd"] + reply_usage["cost_usd"], 6),
+                    "cost_inr": round(act_usage["cost_inr"] + reply_usage["cost_inr"], 4),
+                }
+            else:
+                usage = reply_usage or act_usage
             return llm_text.strip(), did_update, plan, ai_mode, usage
 
     # 3. Rich deterministic fallback answer
@@ -1000,7 +1106,57 @@ class Handler(BaseHTTPRequestHandler):
         sid, is_new = self._get_sid()
         sess = get_session(sid)
 
-        if parsed.path == "/api/analyze-url":
+        if parsed.path == "/api/explain-disagreements":
+            plan = sess["plan"]
+            dis = plan.get("disagreements", [])[:5]
+            if not dis:
+                self._send_json({"explanation": "No agent disagreements were triggered on the current plan.", "ai_mode": "deterministic", "usage": None, "ai_cost": sess["ai_cost"]}, sid, is_new)
+                return
+            llm_txt, usage = call_gemini(
+                f"Weigh these real disagreements between our ML agents (Trend Scout, Influencer Intel, Campaign Auditor) and write a crisp executive rationale for how each was settled. Never invent numbers:\n{json.dumps(dis)}",
+                "You are Spend It Right's AI Arbitration Layer. Use ONLY numbers from the JSON. 3-5 clear sentences.",
+                response_json=False,
+                sess=sess,
+            )
+            if llm_txt:
+                store.save_chat(sid, "[AI Disagreement Arbitration]", llm_txt.strip(), "gemini", False, usage)
+                self._send_json({"explanation": llm_txt.strip(), "ai_mode": "gemini", "usage": usage, "ai_cost": sess["ai_cost"]}, sid, is_new)
+            else:
+                fallback = " ; ".join(f"{d['name']}: {d['decision']}" for d in dis[:3])
+                self._send_json({"explanation": fallback, "ai_mode": "deterministic", "usage": None, "ai_cost": sess["ai_cost"]}, sid, is_new)
+        elif parsed.path == "/api/executive-summary":
+            plan = sess["plan"]
+            ctx = {
+                "brand": plan["brief"]["brand"],
+                "plan_date": plan["plan_date"],
+                "budget": plan["budget"],
+                "spent": plan["spent"],
+                "remaining": plan["remaining"],
+                "totals": plan["totals"],
+                "limits_check": plan["limits_check"],
+                "chosen": [{"name": c["name"], "band": c["band"], "posts": c["posts"], "cost": c["total_cost"], "expected_views": c["expected_views"], "low": c["low_views"], "high": c["high_views"], "risk": c["risk_tier"]} for c in plan["chosen"]],
+                "disagreements_count": len(plan.get("disagreements", [])),
+                "top_topics": [t["topic"] for t in plan.get("top_rising_topics", [])[:5]],
+            }
+            llm_txt, usage = call_gemini(
+                f"Write a concise, approval-ready executive memo (4-6 sentences) summarizing this ML-generated creator spending plan, key risks, and why it deserves approval. Never invent any numbers:\n{json.dumps(ctx)}",
+                "You are Spend It Right's AI executive strategist. Cite ONLY numbers from the provided JSON.",
+                response_json=False,
+                sess=sess,
+            )
+            if llm_txt:
+                store.save_chat(sid, "[AI Executive Memo]", llm_txt.strip(), "gemini", False, usage)
+                self._send_json({"memo": llm_txt.strip(), "ai_mode": "gemini", "usage": usage, "ai_cost": sess["ai_cost"]}, sid, is_new)
+            else:
+                fb = (
+                    f"For {plan['brief']['brand']} (plan date {plan['plan_date']}), we allocate ₹{plan['spent']:,} "
+                    f"of ₹{plan['budget']:,} across {len(plan['chosen'])} verified creators for an expected "
+                    f"{plan['totals']['expected_views']:,} views (80% range {plan['totals']['low_views']:,}–{plan['totals']['high_views']:,}, "
+                    f"₹{plan['totals']['cost_per_1k_expected_views']}/1K expected views). "
+                    f"{len(plan.get('disagreements', []))} agent disagreements were settled with safety-first trust weights."
+                )
+                self._send_json({"memo": fb, "ai_mode": "deterministic", "usage": None, "ai_cost": sess["ai_cost"]}, sid, is_new)
+        elif parsed.path == "/api/analyze-url":
             raw_url = str(data.get("url", "")).strip()
             if not raw_url:
                 self._send_json({"error": "Please paste a YouTube channel, @handle, video, or Shorts link."}, sid, is_new, code=400)

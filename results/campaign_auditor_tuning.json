@@ -3,13 +3,13 @@
   "baseline_jump": {
     "avg_caught_out_of_10": 1.9,
     "avg_spike_5x_out_of_3": 0.55,
-    "avg_gap_third_out_of_3": 0.6,
-    "avg_topic_swap_out_of_4": 0.75
+    "avg_gap_third_out_of_3": 0.55,
+    "avg_topic_swap_out_of_4": 0.8
   },
   "campaign_auditor_v3": {
-    "avg_caught_out_of_10": 4.35,
-    "avg_spike_5x_out_of_3": 0.6,
-    "avg_gap_third_out_of_3": 2.05,
-    "avg_topic_swap_out_of_4": 1.7
+    "avg_caught_out_of_10": 5.1,
+    "avg_spike_5x_out_of_3": 0.7,
+    "avg_gap_third_out_of_3": 2.35,
+    "avg_topic_swap_out_of_4": 2.05
   }
 }

@@ -1,54 +1,54 @@
 {
   "split_evaluated": "tuning (seen creators only; final_test and unseen creators untouched)",
-  "train_rows": 37220,
-  "train_creators": 350,
-  "tuning_rows": 9225,
-  "tuning_creators": 346,
+  "train_rows": 55335,
+  "train_creators": 549,
+  "tuning_rows": 17242,
+  "tuning_creators": 591,
   "baseline_usual_result": {
-    "mae": 1.0342,
-    "interval_lo": -1.5279,
-    "interval_hi": 1.7483,
-    "coverage_80": 0.8004,
-    "avg_width": 3.2762
+    "mae": 0.9808,
+    "interval_lo": -1.4494,
+    "interval_hi": 1.736,
+    "coverage_80": 0.8076,
+    "avg_width": 3.1854
   },
   "ridge": {
-    "mae": 0.9947,
-    "mae_improvement_vs_base": 0.0391,
+    "mae": 0.9554,
+    "mae_improvement_vs_base": 0.0256,
     "bootstrap_95_ci": [
-      0.0225,
-      0.0575
+      0.0151,
+      0.0363
     ],
     "clear_win": true
   },
   "hgb_absolute_error": {
-    "mae": 0.9805,
-    "mae_improvement_vs_base": 0.0536,
+    "mae": 0.9417,
+    "mae_improvement_vs_base": 0.0392,
     "bootstrap_95_ci": [
-      0.0369,
-      0.0724
+      0.0291,
+      0.0491
     ],
     "clear_win": true,
-    "coverage_80_raw": 0.7675,
-    "avg_width_raw": 2.9019,
+    "coverage_80_raw": 0.7794,
+    "avg_width_raw": 2.8162,
     "narrower_than_baseline": true,
     "coverage_in_75_85": true
   },
   "mae_by_usual_views_quartile": {
     "Q1_small": {
-      "err_base": 1.1815,
-      "err_hgb": 1.1036
+      "err_base": 1.0395,
+      "err_hgb": 0.9827
     },
     "Q2_mid_low": {
-      "err_base": 0.9934,
-      "err_hgb": 0.9513
+      "err_base": 0.9971,
+      "err_hgb": 0.9601
     },
     "Q3_mid_high": {
-      "err_base": 0.9766,
-      "err_hgb": 0.9665
+      "err_base": 0.9651,
+      "err_hgb": 0.9345
     },
     "Q4_large": {
-      "err_base": 0.9844,
-      "err_hgb": 0.9
+      "err_base": 0.9217,
+      "err_hgb": 0.8896
     }
   }
 }

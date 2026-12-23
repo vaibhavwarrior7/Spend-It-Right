@@ -1,46 +1,46 @@
 {
   "split_evaluated": "tuning (5 weekly dates, seen creators only; final_test untouched)",
   "n_fixed_topics": 60,
-  "train_panel_rows": 2714,
+  "train_panel_rows": 2500,
   "train_dates": "2025-07-07 to 2026-07-06 (53 weeks)",
-  "avg_model_hits_top10": 3.2,
-  "avg_last_month_hits_top10": 2.2,
-  "avg_random_hits_top10": 2.15,
+  "avg_model_hits_top10": 3.4,
+  "avg_last_month_hits_top10": 2.8,
+  "avg_random_hits_top10": 2.07,
   "per_date": [
     {
       "date": "2026-08-03",
-      "eligible_topics": 56,
+      "eligible_topics": 53,
       "model_hits_top10": 3,
       "last_month_hits_top10": 3,
-      "random_hits_top10": 2.13
+      "random_hits_top10": 2.12
     },
     {
       "date": "2026-08-10",
-      "eligible_topics": 56,
+      "eligible_topics": 53,
       "model_hits_top10": 4,
-      "last_month_hits_top10": 2,
-      "random_hits_top10": 2.23
+      "last_month_hits_top10": 4,
+      "random_hits_top10": 2.11
     },
     {
       "date": "2026-08-17",
-      "eligible_topics": 56,
-      "model_hits_top10": 5,
-      "last_month_hits_top10": 2,
-      "random_hits_top10": 2.06
+      "eligible_topics": 53,
+      "model_hits_top10": 6,
+      "last_month_hits_top10": 3,
+      "random_hits_top10": 2.0
     },
     {
       "date": "2026-08-24",
-      "eligible_topics": 57,
-      "model_hits_top10": 3,
-      "last_month_hits_top10": 1,
-      "random_hits_top10": 2.15
+      "eligible_topics": 53,
+      "model_hits_top10": 2,
+      "last_month_hits_top10": 2,
+      "random_hits_top10": 2.04
     },
     {
       "date": "2026-08-31",
-      "eligible_topics": 57,
-      "model_hits_top10": 1,
-      "last_month_hits_top10": 3,
-      "random_hits_top10": 2.17
+      "eligible_topics": 53,
+      "model_hits_top10": 2,
+      "last_month_hits_top10": 2,
+      "random_hits_top10": 2.09
     }
   ]
 }

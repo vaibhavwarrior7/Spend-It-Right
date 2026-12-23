@@ -6,33 +6,33 @@
   <title>Spend It Right — AI Creator Spending Planner</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
           colors: {
-            'primary': '#03251E',
-            'primary-container': '#1B3B33',
-            'secondary': '#54615D',
-            'secondary-container': '#D8E6E0',
-            'bg': '#F4F4F2',
-            'surface': '#FAF9F7',
-            'outline-variant': '#C1C8C4',
-            'ink': '#1A1C1B',
-            'muted': '#414846',
-            'success': '#146C43',
-            'success-bg': '#D1F2E1',
-            'warning': '#9A5B00',
-            'warning-bg': '#FEF0D1',
-            'danger': '#BA1A1A',
-            'danger-bg': '#FFDAD6',
+            'primary': '#0B2E26',
+            'primary-container': '#164237',
+            'secondary': '#5A6762',
+            'secondary-container': '#E7EFEA',
+            'bg': '#F7F7F4',
+            'surface': '#FBFBF9',
+            'outline-variant': '#E3E6E3',
+            'ink': '#141B19',
+            'muted': '#64706B',
+            'success': '#16653E',
+            'success-bg': '#E6F4EC',
+            'warning': '#9C5B0A',
+            'warning-bg': '#FDF3DF',
+            'danger': '#B42318',
+            'danger-bg': '#FDECEB',
           },
           fontFamily: {
-            display: ['"Barlow Condensed"', 'system-ui', 'sans-serif'],
-            sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
-            mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
+            display: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            sans: ['"Inter"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
           },
         }
       }
@@ -40,92 +40,165 @@
   </script>
   <style>
     body {
-      background: #F6F6F3;
-      color: #161A18;
-      font-family: "IBM Plex Sans", system-ui, sans-serif;
+      background:
+        radial-gradient(900px 420px at 8% -4%, rgba(217, 232, 224, 0.45), transparent 60%),
+        radial-gradient(760px 380px at 94% 0%, rgba(248, 235, 214, 0.42), transparent 58%),
+        #F8F8F6;
+      color: #141B19;
+      font-family: "Inter", system-ui, sans-serif;
       -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
-    .font-display { font-family: "Barlow Condensed", system-ui, sans-serif; letter-spacing: -0.015em; }
-    .font-mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .font-display { font-family: "Plus Jakarta Sans", system-ui, sans-serif; letter-spacing: -0.025em; }
+    .font-mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
     .card {
       background: #FFFFFF;
-      border: 1px solid #DFE4E0;
+      border: 1px solid rgba(15, 36, 30, 0.08);
       border-radius: 16px;
-      box-shadow: 0 1px 2px rgba(3, 37, 30, 0.03), 0 6px 20px rgba(3, 37, 30, 0.025);
+      box-shadow: 0 1px 2px rgba(11, 46, 38, 0.03), 0 8px 24px -12px rgba(11, 46, 38, 0.07);
+    }
+    .card-featured {
+      background: linear-gradient(145deg, #0B2E26 0%, #134438 100%);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      box-shadow: 0 10px 28px -12px rgba(11, 46, 38, 0.42);
     }
     .card-soft {
-      background: #F4F5F2;
-      border: 1px solid #E3E7E4;
+      background: #F5F6F3;
+      border: 1px solid rgba(15, 36, 30, 0.06);
       border-radius: 12px;
     }
     .nav-group {
-      background: #F1F3F0;
-      border: 1px solid #E2E6E3;
-      padding: 4px;
-      border-radius: 12px;
       display: flex;
       align-items: center;
-      gap: 2px;
+      gap: 4px;
+      height: 100%;
     }
     .nav-btn {
+      position: relative;
+      padding: 0 13px;
+      height: 70px;
+      display: inline-flex;
+      align-items: center;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #62706B;
+      transition: color .18s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .nav-btn:hover { color: #0B2E26; }
+    .nav-btn.active { color: #0B2E26; font-weight: 600; }
+    .nav-btn.active::after {
+      content: "";
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 0;
+      height: 2px;
+      border-radius: 2px 2px 0 0;
+      background: #0B2E26;
+    }
+    .tab-pill {
       padding: 8px 14px;
       border-radius: 8px;
       font-size: 13px;
       font-weight: 500;
-      color: #46504C;
-      transition: all .18s ease;
-      white-space: nowrap;
-      flex-shrink: 0;
+      color: #5C6964;
+      cursor: pointer;
+      transition: all .15s ease;
     }
-    .nav-btn:hover { background: #FFFFFF; color: #03251E; }
-    .nav-btn.active {
-      background: #03251E;
-      color: #FFFFFF;
+    .tab-pill.active { background: #E7EFEA; color: #0B2E26; font-weight: 600; }
+    .tab-pill:not(.active):hover { background: #F2F4F1; color: #141B19; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
       font-weight: 600;
-      box-shadow: 0 2px 6px rgba(3, 37, 30, 0.18);
+      letter-spacing: 0.01em;
     }
-    .tab-pill { padding: 8px 16px; border-radius: 9px; font-size: 13px; font-weight: 500; color: #46504C; cursor: pointer; border: 1px solid transparent; transition: all .15s ease; }
-    .tab-pill.active { background: #03251E; color: #FFFFFF; font-weight: 600; }
-    .tab-pill:not(.active):hover { background: #EEF0ED; }
-    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; font-family: "IBM Plex Mono", monospace; }
-    .badge-ok { background: #D7F2E3; color: #0B462B; }
-    .badge-warn { background: #FEF2D4; color: #6E4200; }
-    .badge-bad { background: #FDE0DC; color: #93000A; }
-    .row-selected { background: #E3EFEA !important; }
-    .sample-card { border: 1px solid #DCE2DE; border-radius: 12px; padding: 14px 16px; cursor: pointer; text-align: left; background: #FFFFFF; transition: all .16s ease; }
-    .sample-card:hover { border-color: #03251E; transform: translateY(-1px); }
-    .sample-card.active { background: #E3EFEA; border-color: #03251E; }
+    .badge-ok { background: #E6F4EC; color: #145E38; }
+    .badge-warn { background: #FDF3DF; color: #8F5206; }
+    .badge-bad { background: #FDECEB; color: #9F1F16; }
+    .row-selected { background: #EFF5F2 !important; }
+    .row-selected td:first-child { box-shadow: inset 3px 0 0 #0B2E26; }
+    .sample-card {
+      border: 1px solid rgba(15, 36, 30, 0.09);
+      border-radius: 12px;
+      padding: 15px 16px;
+      cursor: pointer;
+      text-align: left;
+      background: #FFFFFF;
+      transition: all .16s ease;
+    }
+    .sample-card:hover { border-color: rgba(11, 46, 38, 0.35); box-shadow: 0 4px 12px -6px rgba(11, 46, 38, 0.12); }
+    .sample-card.active { background: #EEF4F0; border-color: #0B2E26; }
     input[type=text], input[type=number], textarea, select {
-      border: 1px solid #D3DAD6; border-radius: 10px; background: #FFFFFF; color: #161A18;
-      padding: 10px 14px; font-size: 14px; width: 100%; transition: border-color .15s, box-shadow .15s;
+      border: 1px solid rgba(15, 36, 30, 0.14);
+      border-radius: 10px;
+      background: #FFFFFF;
+      color: #141B19;
+      padding: 10px 13px;
+      font-size: 14px;
+      width: 100%;
+      transition: border-color .15s, box-shadow .15s;
     }
-    input:focus, textarea:focus, select:focus { outline: none; border-color: #03251E; box-shadow: 0 0 0 3px rgba(3,37,30,0.09); }
-    .range-track { height: 7px; border-radius: 999px; background: #E2E8E5; position: relative; margin: 8px 0 6px; overflow: hidden; }
-    .range-fill { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, #0D4B3E, #03251E); border-radius: 999px; }
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: #0B2E26;
+      box-shadow: 0 0 0 3px rgba(11, 46, 38, 0.08);
+    }
+    .range-track { height: 6px; border-radius: 999px; background: #E9ECEA; position: relative; margin: 9px 0 6px; overflow: hidden; }
+    .range-fill { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, #2D7A62, #0B2E26); border-radius: 999px; }
     .btn-primary {
-      background: #03251E; color: #FFFFFF; border-radius: 10px; padding: 12px 20px; font-weight: 600; font-size: 14px;
-      cursor: pointer; transition: all .16s ease; box-shadow: 0 2px 8px rgba(3, 37, 30, 0.16);
+      background: #0B2E26;
+      color: #FFFFFF;
+      border-radius: 10px;
+      padding: 11px 18px;
+      font-weight: 600;
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: all .16s ease;
+      box-shadow: 0 1px 2px rgba(11, 46, 38, 0.18), 0 6px 16px -8px rgba(11, 46, 38, 0.35);
     }
-    .btn-primary:hover:not(:disabled) { background: #083B30; transform: translateY(-1px); }
+    .btn-primary:hover:not(:disabled) { background: #134438; }
     .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
-    .btn-outline { background: #FFFFFF; color: #161A18; border: 1px solid #D3DAD6; border-radius: 10px; padding: 9px 15px; font-weight: 500; font-size: 13px; cursor: pointer; transition: all .15s ease; }
-    .btn-outline:hover:not(:disabled) { border-color: #03251E; background: #F4F5F2; }
+    .btn-outline {
+      background: #FFFFFF;
+      color: #1F2A26;
+      border: 1px solid rgba(15, 36, 30, 0.13);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-weight: 500;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all .15s ease;
+    }
+    .btn-outline:hover:not(:disabled) { border-color: rgba(11, 46, 38, 0.35); background: #F8F9F7; }
     .btn-outline:disabled { opacity: 0.45; cursor: not-allowed; }
-    section > h1, section .page-title { letter-spacing: -0.02em; }
-    table th { padding-top: 13px; padding-bottom: 13px; }
-    table td { padding-top: 14px; padding-bottom: 14px; }
+    .avatar-dot {
+      width: 34px; height: 34px; border-radius: 999px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; font-family: "Plus Jakarta Sans", sans-serif;
+    }
+    table th { padding-top: 13px; padding-bottom: 13px; font-weight: 600; letter-spacing: 0.04em; }
+    table td { padding-top: 15px; padding-bottom: 15px; }
   </style>
 </head>
 <body class="min-h-screen">
   <!-- TOP NAVIGATION -->
-  <header class="bg-white/95 backdrop-blur border-b border-[#DFE4E0] sticky top-0 z-30">
-    <div class="max-w-[1380px] mx-auto px-6 lg:px-10 h-[72px] flex items-center justify-between gap-6">
-      <div class="flex items-center gap-3 shrink-0">
-        <button onclick="switchTab('plan')" class="flex items-center gap-2.5 font-display font-bold text-[26px] text-primary tracking-tight whitespace-nowrap shrink-0">
-          <span class="w-8 h-8 rounded-lg bg-primary text-white inline-flex items-center justify-center text-sm font-mono shrink-0 shadow-sm">₹</span>
-          Spend It Right
-        </button>
-      </div>
+  <header class="bg-white/90 backdrop-blur-md border-b border-[#E7EBE8] sticky top-0 z-30">
+    <div class="max-w-[1360px] mx-auto px-6 lg:px-10 h-[70px] flex items-center justify-between gap-6">
+      <button onclick="switchTab('plan')" class="flex items-center gap-2.5 font-display font-bold text-[19px] text-primary tracking-tight whitespace-nowrap shrink-0">
+        <span class="w-8 h-8 rounded-[9px] bg-primary text-white inline-flex items-center justify-center shrink-0">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        </span>
+        <span>Spend It Right</span>
+      </button>
       <nav class="nav-group shrink-0">
         <button class="nav-btn" data-tab="new" onclick="switchTab('new')">New plan</button>
         <button class="nav-btn active" data-tab="plan" onclick="switchTab('plan')">Plan</button>
@@ -135,13 +208,11 @@
         <button class="nav-btn" data-tab="approve" onclick="switchTab('approve')">Approve</button>
         <button class="nav-btn" data-tab="data" onclick="switchTab('data')">Data &amp; method</button>
       </nav>
+      <span id="aiBadge" class="badge badge-ok hidden xl:inline-flex whitespace-nowrap shrink-0">LIVE AI</span>
     </div>
   </header>
 
-  <main class="max-w-[1380px] mx-auto px-6 lg:px-10 py-10">
-    <div class="flex justify-end mb-3">
-      <span id="aiBadge" class="badge badge-ok whitespace-nowrap shrink-0">● LIVE AI</span>
-    </div>
+  <main class="max-w-[1360px] mx-auto px-6 lg:px-10 py-10">
     <!-- ==================== TAB 1: NEW PLAN ==================== -->
     <section id="tab-new" class="hidden">
       <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
@@ -732,35 +803,49 @@
 
       const spentPct = ((p.spent / Math.max(p.budget, 1)) * 100).toFixed(1);
       document.getElementById('kpiRow').innerHTML = `
-        <div class="card p-4"><div class="text-xs font-mono text-muted">Total spent</div><div class="font-mono font-bold text-2xl text-ink mt-1">₹${fmt(p.spent)}</div><div class="text-xs text-muted mt-1">${spentPct}% of ₹${fmt(p.budget)}</div></div>
-        <div class="card p-4"><div class="text-xs font-mono text-muted">Budget left</div><div class="font-mono font-bold text-2xl text-ink mt-1">₹${fmt(p.remaining)}</div><div class="text-xs text-muted mt-1">Unspent reserve</div></div>
-        <div class="card p-4"><div class="text-xs font-mono text-muted">Creators</div><div class="font-mono font-bold text-2xl text-ink mt-1">${lc.creators_backed}</div><div class="text-xs text-muted mt-1">Min ${p.limits.min_creators} · ${lc.mega_backed} with 10L+</div></div>
-        <div class="card p-4"><div class="text-xs font-mono text-muted">Posts</div><div class="font-mono font-bold text-2xl text-ink mt-1">${totalPosts}</div><div class="text-xs text-muted mt-1">Max ${p.limits.max_posts} per creator</div></div>
-        <div class="card p-4 col-span-2 lg:col-span-1"><div class="text-xs font-mono text-muted">Expected result</div><div class="font-mono font-bold text-xl text-primary mt-1">${fmt(p.totals.expected_views)} views</div><div class="text-[11px] font-mono text-muted mt-1">Low ${fmt(p.totals.low_views)} – High ${fmt(p.totals.high_views)}</div></div>
+        <div class="card p-5"><div class="text-[11px] font-medium uppercase tracking-wider text-muted">Total spent</div><div class="font-mono font-semibold text-[22px] text-ink mt-2">₹${fmt(p.spent)}</div><div class="text-xs text-muted mt-1">${spentPct}% of ₹${fmt(p.budget)}</div></div>
+        <div class="card p-5"><div class="text-[11px] font-medium uppercase tracking-wider text-muted">Budget left</div><div class="font-mono font-semibold text-[22px] text-ink mt-2">₹${fmt(p.remaining)}</div><div class="text-xs text-muted mt-1">Unspent reserve</div></div>
+        <div class="card p-5"><div class="text-[11px] font-medium uppercase tracking-wider text-muted">Creators</div><div class="font-mono font-semibold text-[22px] text-ink mt-2">${lc.creators_backed}</div><div class="text-xs text-muted mt-1">Min ${p.limits.min_creators} · ${lc.mega_backed} mega</div></div>
+        <div class="card p-5"><div class="text-[11px] font-medium uppercase tracking-wider text-muted">Posts</div><div class="font-mono font-semibold text-[22px] text-ink mt-2">${totalPosts}</div><div class="text-xs text-muted mt-1">Max ${p.limits.max_posts} per creator</div></div>
+        <div class="card-featured p-5 col-span-2 lg:col-span-1"><div class="text-[11px] font-medium uppercase tracking-wider text-white/70">Expected reach</div><div class="font-mono font-semibold text-[21px] text-white mt-2">${fmt(p.totals.expected_views)} views</div><div class="text-[11px] font-mono text-[#B7E1CD] mt-1">${fmt(p.totals.low_views)} – ${fmt(p.totals.high_views)}</div></div>
       `;
 
+      const AVATAR_PALETTES = [
+        'background:#E6F2EC;color:#114D34',
+        'background:#EEF1F7;color:#2E4368',
+        'background:#FBF2E3;color:#7C4E12',
+        'background:#F3EEF7;color:#4E336B',
+        'background:#FBECEE;color:#7C2B39',
+      ];
       document.getElementById('creatorsHeading').textContent = `Creators to back (${p.chosen.length})`;
       const maxHi = Math.max(...p.chosen.map(c => c.high_views), 1);
       document.getElementById('chosenTbody').innerHTML = p.chosen.map((c, idx) => {
         const leftPct = Math.min(100, (c.low_views / maxHi) * 100);
         const widthPct = Math.max(4, Math.min(100 - leftPct, ((c.high_views - c.low_views) / maxHi) * 100));
+        const initials = (c.name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+        const avStyle = AVATAR_PALETTES[idx % AVATAR_PALETTES.length];
         return `
-          <tr class="cursor-pointer hover:bg-bg/70 ${idx === STATE.selectedIdx ? 'row-selected' : ''}" onclick="selectCreator(${idx})">
-            <td class="px-3.5 py-3">
-              <div class="font-semibold text-ink">${c.name}</div>
-              <div class="text-[11px] font-mono text-muted">${shortNum(c.followers)} · ${c.band}</div>
+          <tr class="cursor-pointer transition-colors hover:bg-[#F7F9F7] ${idx === STATE.selectedIdx ? 'row-selected' : ''}" onclick="selectCreator(${idx})">
+            <td class="px-5 py-4">
+              <div class="flex items-center gap-3">
+                <span class="avatar-dot" style="${avStyle}">${escapeHtml(initials)}</span>
+                <div class="min-w-0">
+                  <div class="font-semibold text-ink truncate">${escapeHtml(c.name)}</div>
+                  <div class="text-[11px] font-mono text-muted mt-0.5">${shortNum(c.followers)} · ${c.band}</div>
+                </div>
+              </div>
             </td>
-            <td class="px-2 py-3 text-center font-mono">${c.posts}</td>
-            <td class="px-2 py-3 text-right font-mono">
-              <div>₹${fmt(c.total_cost)}</div>
-              <div class="text-[11px] text-muted">${c.budget_share_pct}%</div>
+            <td class="px-3 py-4 text-center font-mono text-ink">${c.posts}</td>
+            <td class="px-3 py-4 text-right font-mono">
+              <div class="font-medium text-ink">₹${fmt(c.total_cost)}</div>
+              <div class="text-[11px] text-muted mt-0.5">${c.budget_share_pct}%</div>
             </td>
-            <td class="px-3 py-3 min-w-[165px]">
-              <div class="font-mono text-xs font-semibold">${fmt(c.expected_views)} views</div>
+            <td class="px-5 py-4 min-w-[185px]">
+              <div class="font-mono text-xs font-semibold text-ink">${fmt(c.expected_views)} views</div>
               <div class="range-track"><div class="range-fill" style="left:${leftPct}%;width:${widthPct}%"></div></div>
               <div class="text-[11px] font-mono text-muted">${fmt(c.low_views)} – ${fmt(c.high_views)}</div>
             </td>
-            <td class="px-3 py-3">${riskBadge(c.risk_tier)}<div class="text-[11px] text-muted mt-1">Verified API</div></td>
+            <td class="px-4 py-4">${riskBadge(c.risk_tier)}<div class="text-[11px] text-muted mt-1">Verified API</div></td>
           </tr>
         `;
       }).join('');

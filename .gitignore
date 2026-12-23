@@ -12,6 +12,12 @@ found_channels.json
 verified_seed.json
 seed_verification_report.json
 
+# Local database & cache
+*.db
+*.sqlite
+*.sqlite3
+data/
+
 # Python cache
 __pycache__/
 *.pyc

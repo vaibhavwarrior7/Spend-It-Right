@@ -82,11 +82,12 @@
           <span class="w-7 h-7 rounded bg-primary text-white inline-flex items-center justify-center text-sm font-mono">₹</span>
           Spend It Right
         </button>
-        <span class="badge badge-ok hidden sm:inline-flex">● LIVE MODELS · TUNING</span>
+        <span id="aiBadge" class="badge badge-ok hidden sm:inline-flex">● LIVE AI</span>
       </div>
       <nav class="flex items-center gap-1 overflow-x-auto">
         <button class="nav-btn" data-tab="new" onclick="switchTab('new')">New plan</button>
         <button class="nav-btn active" data-tab="plan" onclick="switchTab('plan')">Plan</button>
+        <button class="nav-btn" data-tab="analyze" onclick="switchTab('analyze')">Analyze link</button>
         <button class="nav-btn" data-tab="agents" onclick="switchTab('agents')">Agents</button>
         <button class="nav-btn" data-tab="ask" onclick="switchTab('ask')">Ask &amp; change</button>
         <button class="nav-btn" data-tab="approve" onclick="switchTab('approve')">Approve</button>
@@ -128,8 +129,12 @@
               </button>
             </div>
 
-            <label class="block text-xs font-semibold text-ink mb-1">Your brief in plain words</label>
-            <textarea id="briefText" rows="3" class="mb-4">Launching a budget gaming headset for students. We want gaming and tech review creators covering headsets, earbuds, laptops, and PC builds. Avoid violent or adult content.</textarea>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-semibold text-ink">Your brief in plain words</label>
+              <button class="btn-outline text-[11px] py-1 px-2.5" onclick="parseBriefAI()">✦ Parse brief with AI</button>
+            </div>
+            <textarea id="briefText" rows="3" class="mb-2">Launching a budget gaming headset for students. We want gaming and tech review creators covering headsets, earbuds, laptops, and PC builds. Avoid violent or adult content.</textarea>
+            <div id="parseStatus" class="text-[11px] font-mono text-muted mb-3 hidden"></div>
 
             <div class="flex items-center justify-between mb-2">
               <span class="text-xs font-semibold text-ink">Parsed brief (editable)</span>
@@ -276,10 +281,34 @@
       </div>
     </section>
 
+    <!-- ==================== TAB: ANALYZE ANY YOUTUBE LINK ==================== -->
+    <section id="tab-analyze" class="hidden">
+      <h1 class="font-display font-bold text-[42px] leading-[1.05] text-primary mb-1">Analyze any YouTube link</h1>
+      <p class="text-muted text-sm mb-6">Paste any YouTube channel URL, <code>@handle</code>, video link, or Shorts link. We fetch its real recent videos, analyze reach patterns &amp; momentum, and predict the next-post outcome with an 80% range.</p>
+      <div class="card p-6 mb-6">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input type="text" id="urlInput" placeholder="e.g. https://www.youtube.com/@TechBar or https://youtu.be/..." onkeydown="if(event.key==='Enter') analyzeLink()" />
+          <button id="analyzeBtn" class="btn-primary whitespace-nowrap px-6" onclick="analyzeLink()">✦ Analyze reach &amp; predict</button>
+        </div>
+        <div class="text-[11px] text-muted mt-2">Tip: Uses live YouTube Data API v3 when <code>YT_API_KEY</code> is set on the server (or matches any of our 194 cached creators offline).</div>
+      </div>
+      <div id="analyzeResult"></div>
+    </section>
+
     <!-- ==================== TAB 3: AGENTS ==================== -->
     <section id="tab-agents" class="hidden">
       <h1 class="font-display font-bold text-[42px] leading-[1.05] text-primary mb-1">Agents &amp; disagreements</h1>
-      <p class="text-muted text-sm mb-6">Live outputs from Trend Scout, Influencer Intel, and Campaign Auditor — plus every real disagreement settled for this plan.</p>
+      <p class="text-muted text-sm mb-5">Toggle any agent on/off to see how your plan changes live (ablation), and inspect every real disagreement settled.</p>
+
+      <div class="card p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div class="text-xs font-mono uppercase text-muted font-semibold">Live Agent Ablation Toggles</div>
+        <div class="flex flex-wrap gap-4 text-sm">
+          <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="togII" checked onchange="toggleAgents()" class="rounded border-outline-variant text-primary" /> <span>Influencer Intel</span></label>
+          <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="togTS" checked onchange="toggleAgents()" class="rounded border-outline-variant text-primary" /> <span>Trend Scout</span></label>
+          <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="togCA" checked onchange="toggleAgents()" class="rounded border-outline-variant text-primary" /> <span>Campaign Auditor</span></label>
+        </div>
+        <div class="font-mono text-xs text-primary" id="ablationDelta"></div>
+      </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6" id="agentScoreCards"></div>
 
@@ -375,7 +404,13 @@
               <button id="btnCopy" class="btn-outline text-xs" disabled onclick="copyPlanSummary()">Copy summary</button>
               <button id="btnCsv" class="btn-outline text-xs" disabled onclick="window.location='/api/export.csv'">Download CSV</button>
             </div>
+            <button id="btnJson" class="btn-outline text-xs w-full mt-2" disabled onclick="window.location='/api/export.json'">Download JSON</button>
             <div id="copyToast" class="text-xs text-success mt-2 hidden">Copied summary to clipboard!</div>
+          </div>
+
+          <div class="card p-5">
+            <h2 class="font-bold text-base text-ink mb-2">Decision history</h2>
+            <div id="historyList" class="text-xs text-muted space-y-2">No decisions recorded yet in this session.</div>
           </div>
         </div>
       </div>
@@ -398,7 +433,7 @@
       return String(n);
     };
 
-    let STATE = { plan: null, approval: { status: 'pending' }, meta: null, selectedIdx: 0 };
+    let STATE = { plan: null, approval: { status: 'pending' }, history: [], ai_cost: null, meta: null, selectedIdx: 0 };
 
     const SAMPLES = {
       headset: {
@@ -454,7 +489,7 @@
     document.getElementById('inBudget').addEventListener('input', updateBudgetFmt);
 
     function switchTab(tab) {
-      ['new', 'plan', 'agents', 'ask', 'approve', 'data'].forEach(t => {
+      ['new', 'plan', 'analyze', 'agents', 'ask', 'approve', 'data'].forEach(t => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
       });
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -504,7 +539,8 @@
           <div><div class="text-[11px] font-mono text-muted">Predicted next post</div><div class="font-mono font-semibold text-sm mt-0.5 text-primary">${fmt(c.expected_views_per_post)} views</div></div>
         </div>
         <div class="text-xs font-semibold text-ink mb-1">Recent allowed past posts</div>
-        <div>${postsHtml}</div>
+        <div class="mb-4">${postsHtml}</div>
+        <button class="btn-outline text-xs w-full text-danger border-danger/40" onclick="excludeCreator('${c.creator_id}')">Exclude ${c.name} &amp; re-optimize</button>
       `;
     }
 
@@ -530,7 +566,8 @@
       const warnEl = document.getElementById('limitWarnBanner');
       if (badLimits.length) {
         warnEl.classList.remove('hidden');
-        warnEl.textContent = `⚠ Limit check failed: ${badLimits.join(' · ')}. Try increasing budget or relaxing limits.`;
+        const extra = (p.infeasibility_reasons || []).join(' ');
+        warnEl.textContent = `⚠ Limit check failed: ${badLimits.join(' · ')}.${extra ? ' ' + extra : ''}`;
       } else {
         warnEl.classList.add('hidden');
       }
@@ -677,6 +714,7 @@
       const locked = ap.status !== 'approved';
       document.getElementById('btnCopy').disabled = locked;
       document.getElementById('btnCsv').disabled = locked;
+      document.getElementById('btnJson').disabled = locked;
       document.getElementById('lockIcon').textContent = locked ? '🔒' : '🔓';
       document.getElementById('exportHint').textContent = locked
         ? 'Approve the plan above to unlock final export formats.'
@@ -766,14 +804,167 @@
       `;
     }
 
+    function renderHistory() {
+      const h = STATE.history || [];
+      const el = document.getElementById('historyList');
+      if (!el) return;
+      el.innerHTML = h.length
+        ? h.map(x => `<div class="card-soft p-2.5">
+            <div class="flex justify-between font-semibold"><span class="text-ink">${x.brand}</span><span class="font-mono uppercase text-[10px] ${x.status==='approved'?'text-success':'text-danger'}">${x.status}</span></div>
+            <div class="font-mono text-[11px] mt-0.5">₹${fmt(x.spent)} · ${x.creators} creators · ${fmt(x.expected_views)} views</div>
+            <div class="text-[10px] text-muted">${x.decided_at}${x.note ? ' — ' + x.note : ''}</div>
+          </div>`).join('')
+        : 'No decisions recorded yet in this session.';
+    }
+
     async function loadInitial() {
       const [pRes, mRes] = await Promise.all([fetch('/api/plan'), fetch('/api/meta')]);
       const pData = await pRes.json();
       STATE.plan = pData.plan;
       STATE.approval = pData.approval;
+      STATE.history = pData.history || [];
+      STATE.ai_cost = pData.ai_cost || null;
       STATE.meta = await mRes.json();
+      const ai = (STATE.meta.ai_status || {});
+      const badge = document.getElementById('aiBadge');
+      if (badge) {
+        badge.textContent = ai.llm_enabled ? `● AI: ${ai.model}` : '● AI: Deterministic (+ GEMINI_API_KEY)';
+        badge.className = ai.llm_enabled ? 'badge badge-ok hidden sm:inline-flex' : 'badge badge-warn hidden sm:inline-flex';
+      }
       renderAll();
       renderMeta();
+      renderHistory();
+    }
+
+    async function parseBriefAI() {
+      const st = document.getElementById('parseStatus');
+      st.classList.remove('hidden');
+      st.textContent = 'Reading brief…';
+      const res = await fetch('/api/parse-brief', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: document.getElementById('briefText').value })
+      });
+      const data = await res.json();
+      const b = data.brief;
+      if (b.brand) document.getElementById('inBrand').value = b.brand;
+      if (b.goal) document.getElementById('inGoal').value = b.goal;
+      if (b.audience) document.getElementById('inAudience').value = b.audience;
+      if (b.topics) document.getElementById('inTopics').value = Array.isArray(b.topics) ? b.topics.join(', ') : b.topics;
+      if (b.avoid) document.getElementById('inAvoid').value = Array.isArray(b.avoid) ? b.avoid.join(', ') : b.avoid;
+      if (b.budget) { document.getElementById('inBudget').value = b.budget; updateBudgetFmt(); }
+      if (b.risk_aversion !== undefined) {
+        document.getElementById('inRisk').value = b.risk_aversion <= 0.1 ? '0.05' : (b.risk_aversion >= 0.22 ? '0.28' : '0.15');
+      }
+      st.textContent = data.mode === 'gemini'
+        ? `Parsed via Gemini (${data.usage.tokens_in + data.usage.tokens_out} tokens · ₹${data.usage.cost_inr})`
+        : 'Parsed via deterministic mode (set GEMINI_API_KEY on server for live LLM parsing).';
+    }
+
+    async function toggleAgents() {
+      const p = STATE.plan;
+      const toggles = {
+        use_ii: document.getElementById('togII').checked,
+        use_ts: document.getElementById('togTS').checked,
+        use_ca: document.getElementById('togCA').checked,
+      };
+      const res = await fetch('/api/plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...p.limits, toggles, budget: p.budget, risk_aversion: p.brief.risk_aversion, excluded_ids: p.excluded_ids || [] })
+      });
+      const data = await res.json();
+      const diff = data.plan.totals.expected_views - p.totals.expected_views;
+      document.getElementById('ablationDelta').textContent = `Plan updated: ${fmt(data.plan.totals.expected_views)} views (${diff >= 0 ? '+' : ''}${fmt(diff)})`;
+      STATE.plan = data.plan;
+      STATE.approval = data.approval;
+      renderAll();
+    }
+
+    async function excludeCreator(cid) {
+      const p = STATE.plan;
+      const excluded = [...(p.excluded_ids || []), cid];
+      const res = await fetch('/api/plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...p.limits, toggles: p.toggles, budget: p.budget, risk_aversion: p.brief.risk_aversion, excluded_ids: excluded })
+      });
+      const data = await res.json();
+      STATE.plan = data.plan;
+      STATE.approval = data.approval;
+      STATE.selectedIdx = 0;
+      renderAll();
+    }
+
+    async function analyzeLink() {
+      const url = document.getElementById('urlInput').value.trim();
+      const box = document.getElementById('analyzeResult');
+      const btn = document.getElementById('analyzeBtn');
+      if (!url) return;
+      btn.disabled = true;
+      btn.textContent = 'Analyzing…';
+      box.innerHTML = `<div class="card p-6 text-sm text-muted">Fetching real videos and computing reach pattern &amp; 80% forecast…</div>`;
+      try {
+        const res = await fetch('/api/analyze-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        const d = await res.json();
+        if (!res.ok || d.error) {
+          box.innerHTML = `<div class="card p-5 border-danger bg-danger-bg text-sm text-danger">${d.error || 'Could not analyze link.'}</div>`;
+          return;
+        }
+        const ch = d.channel, pt = d.pattern, pr = d.prediction;
+        box.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+              <div class="card p-6">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-[11px] font-mono uppercase text-muted">${d.source === 'youtube_api_live' ? 'Live YouTube API' : 'Cached Creator Match'}</div>
+                    <h2 class="text-2xl font-bold text-ink mt-0.5">${ch.name}</h2>
+                    <div class="text-xs font-mono text-muted">${shortNum(ch.followers)} subscribers · ${ch.band} (₹${fmt(ch.price_per_post)}/post)</div>
+                  </div>
+                  ${riskBadge(pt.risk_tier)}
+                </div>
+                <div class="card-soft p-4 mt-4">
+                  <div class="text-[11px] font-mono uppercase text-muted">Predicted next-post outcome</div>
+                  <div class="font-mono font-bold text-3xl text-primary mt-1">${fmt(pr.expected_views)} views</div>
+                  <div class="text-xs font-mono text-muted mt-1">80% range: ${fmt(pr.low_views)} – ${fmt(pr.high_views)} views (${pr.change_vs_usual_pct >= 0 ? '+' : ''}${pr.change_vs_usual_pct}% vs usual)</div>
+                </div>
+                <p class="text-xs text-muted mt-4 leading-relaxed">${d.ai_summary || ''}</p>
+              </div>
+            </div>
+            <div class="lg:col-span-7 space-y-4">
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="card p-4"><div class="text-[11px] font-mono text-muted">Usual views</div><div class="font-mono font-bold text-lg mt-0.5">${fmt(pt.usual_views)}</div></div>
+                <div class="card p-4"><div class="text-[11px] font-mono text-muted">Momentum</div><div class="font-mono font-bold text-lg mt-0.5">${pt.momentum}</div></div>
+                <div class="card p-4"><div class="text-[11px] font-mono text-muted">Posts (28d)</div><div class="font-mono font-bold text-lg mt-0.5">${pt.posts_28d ?? '—'}</div></div>
+                <div class="card p-4"><div class="text-[11px] font-mono text-muted">Engagement</div><div class="font-mono font-bold text-lg mt-0.5">${pt.avg_engagement_pct !== undefined ? pt.avg_engagement_pct + '%' : '—'}</div></div>
+              </div>
+              <div class="card p-5">
+                <div class="flex justify-between items-center mb-3">
+                  <h3 class="font-bold text-base">Recent videos analyzed (${pt.posts_analyzed})</h3>
+                  <span class="text-xs text-muted">${pt.audit_reason}</span>
+                </div>
+                <div class="divide-y divide-outline-variant/60">
+                  ${(d.recent_posts || []).map(v => `
+                    <div class="py-2 flex justify-between items-center gap-3 text-xs">
+                      <div class="min-w-0">
+                        <div class="font-medium text-ink truncate">${v.is_target ? '★ ' : ''}${v.title}</div>
+                        <div class="font-mono text-[11px] text-muted">${v.date}</div>
+                      </div>
+                      <div class="font-mono font-semibold whitespace-nowrap">${fmt(v.views)} views</div>
+                    </div>`).join('')}
+                </div>
+              </div>
+            </div>
+          </div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✦ Analyze reach & predict';
+      }
     }
 
     async function generateNewPlan() {
@@ -840,7 +1031,9 @@
       });
       const data = await res.json();
       STATE.approval = data.approval;
+      STATE.history = data.history || STATE.history;
       renderApprovalState(data.approval);
+      renderHistory();
     }
 
     async function copyPlanSummary() {

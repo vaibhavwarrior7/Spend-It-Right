@@ -56,6 +56,10 @@ def main():
             ii_bundle, ca_bundle, topic_names, topics, top10_topics, DEFAULT_BRIEF["avoid"]
         )
         if snap is not None:
+            # Store recent 20 titles text so live brief/topic/avoid edits actually re-score creators!
+            rec_titles = posts_by_creator[cid][posts_by_creator[cid]["date_dt"] < plan_date].sort_values("date_dt")["title"].to_list()[-20:]
+            snap["recent_titles_text"] = " || ".join(str(t) for t in rec_titles)[:2400]
+            snap["recent_title_count"] = max(len(rec_titles), 1)
             pool.append(snap)
 
     df_c = pd.DataFrame(pool)
